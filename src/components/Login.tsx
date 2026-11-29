@@ -372,7 +372,7 @@ function Login() {
                 autoComplete="email"
               />
               <label htmlFor="regEmail">
-                <i className="bi bi-envelope me-2" aria-hidden="true"></i>Email Address
+                <i className="bi bi-envelope me-2" aria-hidden="true"></i>Email Address *
               </label>
             </div>
 
