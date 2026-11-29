@@ -10,12 +10,12 @@ describe("01 - Authentication & User Registration Flows", () => {
     // Header check
     cy.get("#title")
       .should("be.visible")
-      .and("contain.text", "COP 4331 MERN Stack Demo");
+      .and("contain.text", "MyShiba Dog Shelter Manager");
 
     // Login card container
     cy.get("#loginDiv").should("be.visible");
-    cy.get("h2").should("contain.text", "Account Login");
-    cy.get("#inner-title").should("contain.text", "PLEASE LOG IN");
+    cy.get("h2").should("contain.text", "Shelter Account Login");
+    cy.get("#inner-title").should("contain.text", "WELCOME TO MYSHIBA");
 
     // Form inputs and buttons
     cy.get("#loginName")
@@ -30,7 +30,7 @@ describe("01 - Authentication & User Registration Flows", () => {
 
     cy.get("#loginButton")
       .should("be.visible")
-      .and("contain.text", "Do It")
+      .and("contain.text", "Sign In")
       .and("not.be.disabled");
 
     // Feedback message should initially be hidden
@@ -109,20 +109,23 @@ describe("01 - Authentication & User Registration Flows", () => {
   it("should toggle between Login and Registration modes cleanly", () => {
     // Switch to Register
     cy.get("#toggleRegisterButton").click();
-    cy.get("h2").should("contain.text", "Create Account");
-    cy.get("#inner-title").should("contain.text", "NEW USER REGISTRATION");
+    cy.get("h2").should("contain.text", "Join MyShiba");
+    cy.get("#inner-title").should("contain.text", "SHELTER OR ADOPTER REGISTRATION");
 
     // Check registration form elements
     cy.get("#regFirstName").should("be.visible");
     cy.get("#regLastName").should("be.visible");
     cy.get("#regLoginName").should("be.visible").and("have.attr", "required");
-    cy.get("#regEmail").should("be.visible").and("have.attr", "type", "email");
+    cy.get("#regEmail")
+      .should("be.visible")
+      .and("have.attr", "type", "email")
+      .and("have.attr", "required");
     cy.get("#regPassword").should("be.visible").and("have.attr", "required");
     cy.get("#registerButton").should("be.visible").and("contain.text", "Create Account");
 
     // Switch back to Login
     cy.contains("button", "Log In").click();
-    cy.get("h2").should("contain.text", "Account Login");
+    cy.get("h2").should("contain.text", "Shelter Account Login");
     cy.get("#loginName").should("be.visible");
     cy.get("#loginButton").should("be.visible");
   });
@@ -131,6 +134,21 @@ describe("01 - Authentication & User Registration Flows", () => {
     cy.fixture("users.json").then((users) => {
       cy.intercept("POST", "**/api/users", {
         statusCode: 201,
+        body: {
+          message: "Verification code sent",
+          email: users.newUser.email,
+        },
+      }).as("registerSuccess");
+
+      cy.registerByUI(users.newUser);
+      cy.wait("@registerSuccess");
+
+      cy.get("#registerResult")
+        .should("be.visible")
+        .and("contain.text", `We sent a verification code to ${users.newUser.email}`);
+
+      cy.intercept("POST", "**/api/auth/verify-email", {
+        statusCode: 200,
         body: {
           token: "new-user-token",
           user: {
@@ -141,15 +159,16 @@ describe("01 - Authentication & User Registration Flows", () => {
             role: "user",
           },
         },
-      }).as("registerSuccess");
+      }).as("verifyEmail");
+      cy.get("#verificationCode").type("123456");
+      cy.contains("button", "Verify email").click();
+      cy.wait("@verifyEmail")
+        .its("request.body")
+        .should("deep.equal", { email: users.newUser.email, code: "123456" });
 
-      cy.registerByUI(users.newUser);
-      cy.wait("@registerSuccess");
-
-      // Verify success message
       cy.get("#registerResult")
         .should("be.visible")
-        .and("contain.text", "Account created successfully! Logging you in...");
+        .and("contain.text", "Email verified! Logging you in...");
 
       // Wait for the timeout redirection
       cy.url({ timeout: 4000 }).should("include", "/cards");
@@ -174,6 +193,7 @@ describe("01 - Authentication & User Registration Flows", () => {
 
     cy.registerByUI({
       login: "johnaedo",
+      email: "existing@example.com",
       password: "password123",
     });
     cy.wait("@registerConflict");

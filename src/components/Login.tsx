@@ -2,7 +2,7 @@ import { useState, type FormEvent, type ChangeEvent } from "react";
 import { apiFetch, type AuthResponse } from "../utils/api";
 import { saveSession } from "../utils/session";
 
-// Saves the token and user returned by login or registration
+// Saves the token and user returned by login or email verification
 function startSession({ token, user }: AuthResponse): void {
   saveSession({
     token,
@@ -15,9 +15,12 @@ function startSession({ token, user }: AuthResponse): void {
 
 function Login() {
   const [isRegisterMode, setIsRegisterMode] = useState(false);
+  const [isVerificationMode, setIsVerificationMode] = useState(false);
   const [message, setMessage] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  const [pendingEmail, setPendingEmail] = useState("");
+  const [verificationCode, setVerificationCode] = useState("");
 
   // Login form state
   const [loginName, setLoginName] = useState("");
@@ -72,7 +75,7 @@ function Login() {
     setSuccessMessage("");
 
     try {
-      const res = await apiFetch<AuthResponse>("api/users", {
+      const res = await apiFetch<{ message: string; email: string }>("api/users", {
         method: "POST",
         body: {
           firstName: regFirstName,
@@ -87,12 +90,60 @@ function Login() {
       if (!res.ok) {
         setMessage(res.error ?? "Registration failed. Please try again.");
       } else {
-        // Registering also logs the new user in
+        setPendingEmail(res.data.email);
+        setIsVerificationMode(true);
+        setSuccessMessage(`We sent a verification code to ${res.data.email}.`);
+      }
+    } catch (error: unknown) {
+      setMessage((error as Error).toString());
+    } finally {
+      setIsLoading(false);
+    }
+  }
+
+  async function doVerifyEmail(event: FormEvent): Promise<void> {
+    event.preventDefault();
+    setIsLoading(true);
+    setMessage("");
+    setSuccessMessage("");
+
+    try {
+      const res = await apiFetch<AuthResponse>("api/auth/verify-email", {
+        method: "POST",
+        body: { email: pendingEmail, code: verificationCode },
+      });
+
+      if (!res.ok) {
+        setMessage(res.error ?? "Email verification failed.");
+      } else {
         startSession(res.data);
-        setSuccessMessage("Account created successfully! Logging you in...");
+        setSuccessMessage("Email verified! Logging you in...");
         setTimeout(() => {
           window.location.href = "/cards";
         }, 1000);
+      }
+    } catch (error: unknown) {
+      setMessage((error as Error).toString());
+    } finally {
+      setIsLoading(false);
+    }
+  }
+
+  async function doResendVerification(): Promise<void> {
+    setIsLoading(true);
+    setMessage("");
+    setSuccessMessage("");
+
+    try {
+      const res = await apiFetch<{ message: string }>("api/auth/resend-verification", {
+        method: "POST",
+        body: { email: pendingEmail },
+      });
+
+      if (!res.ok) {
+        setMessage(res.error ?? "Could not resend the verification code.");
+      } else {
+        setSuccessMessage(res.data.message);
       }
     } catch (error: unknown) {
       setMessage((error as Error).toString());
@@ -119,44 +170,56 @@ function Login() {
             ></i>
           </div>
           <h2 className="h4 fw-bold text-body-emphasis mb-2">
-            {isRegisterMode ? "Join MyShiba" : "Shelter Account Login"}
+            {isVerificationMode
+              ? "Verify your email"
+              : isRegisterMode
+                ? "Join MyShiba"
+                : "Shelter Account Login"}
           </h2>
           <span
             id="inner-title"
             className="badge bg-primary-subtle text-primary-emphasis fw-semibold px-3 py-2"
           >
-            {isRegisterMode ? "SHELTER OR ADOPTER REGISTRATION" : "WELCOME TO MYSHIBA"}
+            {isVerificationMode
+              ? "EMAIL VERIFICATION"
+              : isRegisterMode
+                ? "SHELTER OR ADOPTER REGISTRATION"
+                : "WELCOME TO MYSHIBA"}
           </span>
         </div>
 
         {/* Mode Switcher Tabs */}
-        <div className="nav nav-pills nav-fill bg-light-subtle rounded-3 p-1 mb-4 border">
-          <button
-            type="button"
-            className={`nav-link fw-semibold rounded-2 py-2 ${!isRegisterMode ? "active" : ""}`}
-            onClick={() => {
-              setIsRegisterMode(false);
-              setMessage("");
-              setSuccessMessage("");
-            }}
-          >
-            <i className="bi bi-box-arrow-in-right me-2"></i>Log In
-          </button>
-          <button
-            type="button"
-            id="toggleRegisterButton"
-            className={`nav-link fw-semibold rounded-2 py-2 ${isRegisterMode ? "active" : ""}`}
-            onClick={() => {
-              setIsRegisterMode(true);
-              setMessage("");
-              setSuccessMessage("");
-            }}
-          >
-            <i className="bi bi-person-plus me-2"></i>Register
-          </button>
-        </div>
+        {!isVerificationMode && (
+          <div className="nav nav-pills nav-fill bg-light-subtle rounded-3 p-1 mb-4 border">
+            <button
+              type="button"
+              className={`nav-link fw-semibold rounded-2 py-2 ${!isRegisterMode ? "active" : ""}`}
+              onClick={() => {
+                setIsRegisterMode(false);
+                setIsVerificationMode(false);
+                setMessage("");
+                setSuccessMessage("");
+              }}
+            >
+              <i className="bi bi-box-arrow-in-right me-2"></i>Log In
+            </button>
+            <button
+              type="button"
+              id="toggleRegisterButton"
+              className={`nav-link fw-semibold rounded-2 py-2 ${isRegisterMode ? "active" : ""}`}
+              onClick={() => {
+                setIsRegisterMode(true);
+                setIsVerificationMode(false);
+                setMessage("");
+                setSuccessMessage("");
+              }}
+            >
+              <i className="bi bi-person-plus me-2"></i>Register
+            </button>
+          </div>
+        )}
 
-        {!isRegisterMode ? (
+        {!isRegisterMode && !isVerificationMode ? (
           /* Login Form */
           <form onSubmit={doLogin}>
             <div className="form-floating mb-3">
@@ -214,6 +277,43 @@ function Login() {
               )}
             </button>
           </form>
+        ) : isVerificationMode ? (
+          <form onSubmit={doVerifyEmail}>
+            <p className="text-body-secondary text-center mb-3">
+              Enter the 6-digit code sent to <strong>{pendingEmail}</strong>.
+            </p>
+            <div className="form-floating mb-3">
+              <input
+                type="text"
+                className="form-control"
+                id="verificationCode"
+                placeholder="Verification code"
+                value={verificationCode}
+                onChange={(e) => setVerificationCode(e.target.value)}
+                required
+                inputMode="numeric"
+                pattern="[0-9]{6}"
+                maxLength={6}
+                autoComplete="one-time-code"
+              />
+              <label htmlFor="verificationCode">6-digit verification code</label>
+            </div>
+            <button
+              type="submit"
+              className="btn btn-success btn-lg w-100 fw-semibold"
+              disabled={isLoading}
+            >
+              Verify email
+            </button>
+            <button
+              type="button"
+              className="btn btn-link w-100 mt-2"
+              onClick={doResendVerification}
+              disabled={isLoading}
+            >
+              Resend code
+            </button>
+          </form>
         ) : (
           /* Registration Form */
           <form onSubmit={doRegister}>
@@ -268,6 +368,7 @@ function Login() {
                 placeholder="Email Address"
                 value={regEmail}
                 onChange={(e) => setRegEmail(e.target.value)}
+                required
                 autoComplete="email"
               />
               <label htmlFor="regEmail">

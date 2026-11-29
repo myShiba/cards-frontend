@@ -10,7 +10,7 @@ export interface NewUserData {
   firstName?: string;
   lastName?: string;
   login: string;
-  email?: string;
+  email: string;
   password: string;
 }
 

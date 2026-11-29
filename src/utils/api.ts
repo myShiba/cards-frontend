@@ -18,7 +18,7 @@ export interface ApiUser {
   role?: string;
 }
 
-// The body returned by POST /api/auth/login and POST /api/users
+// The body returned by POST /api/auth/login and POST /api/auth/verify-email
 export interface AuthResponse {
   token: string;
   user: ApiUser;
