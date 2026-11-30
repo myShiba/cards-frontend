@@ -1,14 +1,17 @@
 export interface UserSession {
   token: string;
   id: string;
-  firstName: string;
-  lastName: string;
+  firstName?: string;
+  lastName?: string;
+  shelterName?: string;
   role?: string;
 }
 
 export interface NewUserData {
+  role?: "user" | "shelter";
   firstName?: string;
   lastName?: string;
+  shelterName?: string;
   login: string;
   email: string;
   password: string;
@@ -75,11 +78,18 @@ Cypress.Commands.add("loginByUI", (username: string, password: string) => {
 
 Cypress.Commands.add("registerByUI", (userData: NewUserData) => {
   cy.get("#toggleRegisterButton").should("be.visible").click();
-  if (userData.firstName) {
-    cy.get("#regFirstName").clear().type(userData.firstName);
-  }
-  if (userData.lastName) {
-    cy.get("#regLastName").clear().type(userData.lastName);
+  cy.get("#regRole").select(userData.role ?? "user");
+  if (userData.role === "shelter") {
+    if (userData.shelterName) {
+      cy.get("#regShelterName").clear().type(userData.shelterName);
+    }
+  } else {
+    if (userData.firstName) {
+      cy.get("#regFirstName").clear().type(userData.firstName);
+    }
+    if (userData.lastName) {
+      cy.get("#regLastName").clear().type(userData.lastName);
+    }
   }
   cy.get("#regLoginName").clear().type(userData.login);
   if (userData.email) {

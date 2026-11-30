@@ -9,6 +9,7 @@ function startSession({ token, user }: AuthResponse): void {
     id: user._id,
     firstName: user.firstName,
     lastName: user.lastName,
+    shelterName: user.shelterName,
     role: user.role,
   });
 }
@@ -29,6 +30,7 @@ function Login() {
   // Registration form state
   const [regFirstName, setRegFirstName] = useState("");
   const [regLastName, setRegLastName] = useState("");
+  const [regShelterName, setRegShelterName] = useState("");
   const [regLoginName, setRegLoginName] = useState("");
   const [regEmail, setRegEmail] = useState("");
   const [regPassword, setRegPassword] = useState("");
@@ -78,8 +80,9 @@ function Login() {
       const res = await apiFetch<{ message: string; email: string }>("api/users", {
         method: "POST",
         body: {
-          firstName: regFirstName,
-          lastName: regLastName,
+          ...(regRole === "user"
+            ? { firstName: regFirstName, lastName: regLastName }
+            : { shelterName: regShelterName }),
           login: regLoginName,
           email: regEmail,
           password: regPassword,
@@ -174,7 +177,7 @@ function Login() {
               ? "Verify your email"
               : isRegisterMode
                 ? "Join MyShiba"
-                : "Shelter Account Login"}
+                : "Account Login"}
           </h2>
           <span
             id="inner-title"
@@ -317,32 +320,65 @@ function Login() {
         ) : (
           /* Registration Form */
           <form onSubmit={doRegister}>
-            <div className="row g-2 mb-3">
-              <div className="col-6 form-floating">
-                <input
-                  type="text"
-                  className="form-control"
-                  id="regFirstName"
-                  placeholder="First Name"
-                  value={regFirstName}
-                  onChange={(e) => setRegFirstName(e.target.value)}
-                  autoComplete="given-name"
-                />
-                <label htmlFor="regFirstName">First Name</label>
-              </div>
-              <div className="col-6 form-floating">
-                <input
-                  type="text"
-                  className="form-control"
-                  id="regLastName"
-                  placeholder="Last Name"
-                  value={regLastName}
-                  onChange={(e) => setRegLastName(e.target.value)}
-                  autoComplete="family-name"
-                />
-                <label htmlFor="regLastName">Last Name</label>
-              </div>
+            <div className="form-floating mb-3">
+              <select
+                className="form-select"
+                id="regRole"
+                value={regRole}
+                onChange={(e) => setRegRole(e.target.value as "user" | "shelter")}
+              >
+                <option value="user">Adopter (browse dogs)</option>
+                <option value="shelter">Shelter (add and manage dogs)</option>
+              </select>
+              <label htmlFor="regRole">
+                <i className="bi bi-house-heart me-2" aria-hidden="true"></i>Account Type
+              </label>
             </div>
+
+            {regRole === "user" ? (
+              <div className="row g-2 mb-3">
+                <div className="col-6 form-floating">
+                  <input
+                    type="text"
+                    className="form-control"
+                    id="regFirstName"
+                    placeholder="First Name"
+                    value={regFirstName}
+                    onChange={(e) => setRegFirstName(e.target.value)}
+                    autoComplete="given-name"
+                    required
+                  />
+                  <label htmlFor="regFirstName">First Name</label>
+                </div>
+                <div className="col-6 form-floating">
+                  <input
+                    type="text"
+                    className="form-control"
+                    id="regLastName"
+                    placeholder="Last Name"
+                    value={regLastName}
+                    onChange={(e) => setRegLastName(e.target.value)}
+                    autoComplete="family-name"
+                    required
+                  />
+                  <label htmlFor="regLastName">Last Name</label>
+                </div>
+              </div>
+            ) : (
+              <div className="form-floating mb-3">
+                <input
+                  type="text"
+                  className="form-control"
+                  id="regShelterName"
+                  placeholder="Shelter Name"
+                  value={regShelterName}
+                  onChange={(e) => setRegShelterName(e.target.value)}
+                  autoComplete="organization"
+                  required
+                />
+                <label htmlFor="regShelterName">Shelter Name</label>
+              </div>
+            )}
 
             <div className="form-floating mb-3">
               <input
@@ -373,21 +409,6 @@ function Login() {
               />
               <label htmlFor="regEmail">
                 <i className="bi bi-envelope me-2" aria-hidden="true"></i>Email Address *
-              </label>
-            </div>
-
-            <div className="form-floating mb-3">
-              <select
-                className="form-select"
-                id="regRole"
-                value={regRole}
-                onChange={(e) => setRegRole(e.target.value as "user" | "shelter")}
-              >
-                <option value="user">Adopter (browse dogs)</option>
-                <option value="shelter">Shelter (add and manage dogs)</option>
-              </select>
-              <label htmlFor="regRole">
-                <i className="bi bi-house-heart me-2" aria-hidden="true"></i>Account Type
               </label>
             </div>
 

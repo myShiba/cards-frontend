@@ -14,7 +14,7 @@ describe("01 - Authentication & User Registration Flows", () => {
 
     // Login card container
     cy.get("#loginDiv").should("be.visible");
-    cy.get("h2").should("contain.text", "Shelter Account Login");
+    cy.get("h2").should("contain.text", "Account Login");
     cy.get("#inner-title").should("contain.text", "WELCOME TO MYSHIBA");
 
     // Form inputs and buttons
@@ -74,8 +74,7 @@ describe("01 - Authentication & User Registration Flows", () => {
           token: users.validUser.token,
           user: {
             _id: users.validUser.id,
-            firstName: users.validUser.firstName,
-            lastName: users.validUser.lastName,
+            shelterName: users.validUser.shelterName,
             login: users.validUser.login,
             role: "shelter",
           },
@@ -99,10 +98,10 @@ describe("01 - Authentication & User Registration Flows", () => {
         const parsed = JSON.parse(stored!);
         expect(parsed.token).to.eq(users.validUser.token);
         expect(parsed.id).to.eq(users.validUser.id);
-        expect(parsed.firstName).to.eq(users.validUser.firstName);
-        expect(parsed.lastName).to.eq(users.validUser.lastName);
+        expect(parsed.shelterName).to.eq(users.validUser.shelterName);
         expect(parsed.role).to.eq("shelter");
       });
+      cy.get("#userName").should("contain.text", users.validUser.shelterName);
     });
   });
 
@@ -112,9 +111,10 @@ describe("01 - Authentication & User Registration Flows", () => {
     cy.get("h2").should("contain.text", "Join MyShiba");
     cy.get("#inner-title").should("contain.text", "SHELTER OR ADOPTER REGISTRATION");
 
-    // Check registration form elements
-    cy.get("#regFirstName").should("be.visible");
-    cy.get("#regLastName").should("be.visible");
+    // Account type comes first, and controls which name fields are required
+    cy.get("#regRole").should("be.visible").and("have.value", "user");
+    cy.get("#regFirstName").should("be.visible").and("have.attr", "required");
+    cy.get("#regLastName").should("be.visible").and("have.attr", "required");
     cy.get("#regLoginName").should("be.visible").and("have.attr", "required");
     cy.get("#regEmail")
       .should("be.visible")
@@ -123,9 +123,16 @@ describe("01 - Authentication & User Registration Flows", () => {
     cy.get("#regPassword").should("be.visible").and("have.attr", "required");
     cy.get("#registerButton").should("be.visible").and("contain.text", "Create Account");
 
+    cy.get("#regRole").select("shelter");
+    cy.get("#regShelterName").should("be.visible").and("have.attr", "required");
+    cy.get("#regFirstName").should("not.exist");
+    cy.get("#regLastName").should("not.exist");
+    cy.get("#regRole").select("user");
+    cy.get("#regShelterName").should("not.exist");
+
     // Switch back to Login
     cy.contains("button", "Log In").click();
-    cy.get("h2").should("contain.text", "Shelter Account Login");
+    cy.get("h2").should("contain.text", "Account Login");
     cy.get("#loginName").should("be.visible");
     cy.get("#loginButton").should("be.visible");
   });
@@ -142,6 +149,16 @@ describe("01 - Authentication & User Registration Flows", () => {
 
       cy.registerByUI(users.newUser);
       cy.wait("@registerSuccess");
+      cy.get("@registerSuccess")
+        .its("request.body")
+        .should("deep.equal", {
+          firstName: users.newUser.firstName,
+          lastName: users.newUser.lastName,
+          login: users.newUser.login,
+          email: users.newUser.email,
+          password: users.newUser.password,
+          role: "user",
+        });
 
       cy.get("#registerResult")
         .should("be.visible")
@@ -185,6 +202,31 @@ describe("01 - Authentication & User Registration Flows", () => {
     });
   });
 
+  it("should submit shelter name instead of adopter names for shelter registration", () => {
+    const shelterAccount = {
+      role: "shelter" as const,
+      shelterName: "Happy Tails Rescue",
+      login: "happytails",
+      email: "hello@happytails.example",
+      password: "Password123!",
+    };
+    cy.intercept("POST", "**/api/users", {
+      statusCode: 201,
+      body: { message: "Verification code sent", email: shelterAccount.email },
+    }).as("shelterRegistration");
+
+    cy.registerByUI(shelterAccount);
+    cy.wait("@shelterRegistration")
+      .its("request.body")
+      .should("deep.equal", {
+        shelterName: shelterAccount.shelterName,
+        login: shelterAccount.login,
+        email: shelterAccount.email,
+        password: shelterAccount.password,
+        role: "shelter",
+      });
+  });
+
   it("should handle registration error when username already exists", () => {
     cy.intercept("POST", "**/api/users", {
       statusCode: 409,
@@ -192,6 +234,8 @@ describe("01 - Authentication & User Registration Flows", () => {
     }).as("registerConflict");
 
     cy.registerByUI({
+      firstName: "John",
+      lastName: "Aedo",
       login: "johnaedo",
       email: "existing@example.com",
       password: "password123",

@@ -3,8 +3,9 @@
 export interface Session {
   token: string;
   id: string;
-  firstName: string;
-  lastName: string;
+  firstName?: string;
+  lastName?: string;
+  shelterName?: string;
   role?: string;
 }
 
@@ -23,6 +24,12 @@ export function getSession(): Session | null {
 
 export function saveSession(session: Session): void {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(session));
+}
+
+export function getSessionName(session: Session): string {
+  const personalName = `${session.firstName ?? ""} ${session.lastName ?? ""}`.trim();
+  if (session.role === "shelter") return session.shelterName || personalName || "Shelter";
+  return personalName || "User";
 }
 
 export function clearSession(): void {

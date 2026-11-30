@@ -2,8 +2,7 @@
   "validUser": {
     "login": "johnaedo",
     "password": "ucf123!",
-    "firstName": "John",
-    "lastName": "Aedo",
+    "shelterName": "MyShiba Rescue",
     "id": "60c72b2f9b1d8b2bad000001",
     "token": "test-token"
   },

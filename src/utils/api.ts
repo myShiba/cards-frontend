@@ -12,8 +12,9 @@ export interface ApiResult<T> {
 // The user object the API returns from login and registration
 export interface ApiUser {
   _id: string;
-  firstName: string;
-  lastName: string;
+  firstName?: string;
+  lastName?: string;
+  shelterName?: string;
   login: string;
   role?: string;
 }

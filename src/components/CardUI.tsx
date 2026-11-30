@@ -1,6 +1,6 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 import { apiFetch } from "../utils/api";
-import { getSession } from "../utils/session";
+import { getSession, getSessionName } from "../utils/session";
 import CardList, { type CardData } from "./CardList";
 
 type Feedback = { text: string; isError: boolean } | null;
@@ -177,7 +177,7 @@ function CardUI() {
             <i className="bi bi-heart-fill fs-3" aria-hidden="true"></i>
           </div>
           <div className="ms-2">
-            <h1 className="h3 fw-bold text-body-emphasis mb-1">Welcome {session.firstName} {session.lastName}</h1>
+            <h1 className="h3 fw-bold text-body-emphasis mb-1">Welcome {getSessionName(session)}</h1>
             <p className="text-secondary small mb-0">Manage your adoption listings.</p>
           </div>
         </div>

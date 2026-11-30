@@ -1,9 +1,9 @@
 import type { MouseEvent } from "react";
-import { clearSession, getSession } from "../utils/session";
+import { clearSession, getSession, getSessionName } from "../utils/session";
 
 function LoggedInName() {
   const session = getSession();
-  const name = `${session?.firstName ?? ""} ${session?.lastName ?? ""}`.trim() || "User";
+  const name = session ? getSessionName(session) : "User";
 
   function doLogout(event: MouseEvent<HTMLButtonElement>): void {
     event.preventDefault();
@@ -25,7 +25,9 @@ function LoggedInName() {
             <i className="bi bi-person-fill" aria-hidden="true"></i>
           </div>
           <div>
-            <span className="text-secondary small d-block">Shelter Session</span>
+            <span className="text-secondary small d-block">
+              {session?.role === "shelter" ? "Shelter Account" : "Adopter Account"}
+            </span>
             <span id="userName" className="fw-semibold text-body-emphasis">
               Logged In As {name}
             </span>
