@@ -15,7 +15,7 @@ describe("01 - Authentication & User Registration Flows", () => {
     // Login card container
     cy.get("#loginDiv").should("be.visible");
     cy.get("h2").should("contain.text", "Account Login");
-    cy.get("#inner-title").should("contain.text", "WELCOME TO MYSHIBA");
+    cy.get("#inner-title").should("contain.text", "Welcome to MyShiba");
 
     // Form inputs and buttons
     cy.get("#loginName")
@@ -109,7 +109,7 @@ describe("01 - Authentication & User Registration Flows", () => {
     // Switch to Register
     cy.get("#toggleRegisterButton").click();
     cy.get("h2").should("contain.text", "Join MyShiba");
-    cy.get("#inner-title").should("contain.text", "SHELTER OR ADOPTER REGISTRATION");
+    cy.get("#inner-title").should("contain.text", "Shelter or adopter registration");
 
     // Account type comes first, and controls which name fields are required
     cy.get("#regRole").should("be.visible").and("have.value", "user");

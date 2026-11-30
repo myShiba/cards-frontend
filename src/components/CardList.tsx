@@ -132,13 +132,13 @@ function CardList({
       </div>
 
       {/* Paginated Cards Grid */}
-      <div className="row row-cols-1 row-cols-sm-2 g-3 mb-3">
+      <div className="row dog-grid mb-3">
         {currentCards.map((item, index) => {
           const title = item.name || "Unnamed Dog";
           const photos = item.photos ?? [];
           return (
             <div key={item._id || `${startIndex + index}`} className="col">
-              <div className="card h-100 border shadow-sm rounded-3">
+              <div className="card dog-card h-100">
                 {photos.length > 0 ? (
                   <div className="card-img-top">
                     <button
@@ -152,14 +152,13 @@ function CardList({
                     >
                       <img
                         src={buildPath(`/uploads/${photos[0]}`)}
-                        className="w-100"
+                        className="w-100 dog-photo"
                         alt={title}
                         loading="lazy"
-                        style={{ aspectRatio: "16 / 10", objectFit: "cover" }}
                       />
                     </button>
                     {photos.length > 1 && (
-                      <div className="d-flex gap-1 p-1 overflow-auto">
+                      <div className="dog-thumbs">
                         {photos.slice(1).map((photo, photoIndex) => (
                           <button
                             key={photo}
@@ -185,129 +184,104 @@ function CardList({
                     )}
                   </div>
                 ) : null}
-                <div className="card-body p-3">
-                  <div className="d-flex justify-content-between align-items-start mb-2">
-                    <h3 className="h6 fw-bold text-body-emphasis mb-0 text-truncate">
-                      <i className="bi bi-award-fill text-primary me-2" aria-hidden="true"></i>
-                      {title}
-                    </h3>
-                    {onToggleFavorite && item._id && (
-                      <button
-                        type="button"
-                        className="btn btn-outline-danger btn-sm border-0 p-0 ms-1"
-                        onClick={() => onToggleFavorite(item)}
-                        disabled={updatingFavoriteIds.includes(item._id)}
-                        aria-label={`${item.isFavorite ? "Remove" : "Save"} ${title} ${item.isFavorite ? "from" : "to"} saved dogs`}
-                        aria-pressed={Boolean(item.isFavorite)}
-                      >
-                        <i
-                          className={`bi ${item.isFavorite ? "bi-heart-fill" : "bi-heart"}`}
-                          aria-hidden="true"
-                        ></i>
-                      </button>
-                    )}
-                    {onDelete && (
-                      <button
-                        className="btn btn-outline-danger btn-sm border-0 p-0"
-                        onClick={() => onDelete(item._id!)}
-                        aria-label="Delete Dog"
-                      >
-                        <i className="bi bi-trash3-fill" aria-hidden="true"></i>
-                      </button>
-                    )}
-                    {onEdit && (
-                      <button
-                        className="btn btn-outline-primary btn-sm border-0 p-0 ms-1"
-                        onClick={() => onEdit(item)}
-                        aria-label={`Edit ${title}`}
-                      >
-                        <i className="bi bi-pencil-square" aria-hidden="true"></i>
-                      </button>
-                    )}
+                <div className="card-body dog-card-body">
+                  <div className="dog-card-head">
+                    <h3 className="dog-card-name text-truncate">{title}</h3>
+                    <div className="dog-card-tools">
+                      {onToggleFavorite && item._id && (
+                        <button
+                          type="button"
+                          className={`icon-btn ${item.isFavorite ? "is-on" : ""}`}
+                          onClick={() => onToggleFavorite(item)}
+                          disabled={updatingFavoriteIds.includes(item._id)}
+                          aria-label={`${item.isFavorite ? "Remove" : "Save"} ${title} ${item.isFavorite ? "from" : "to"} saved dogs`}
+                          aria-pressed={Boolean(item.isFavorite)}
+                        >
+                          <i
+                            className={`bi ${item.isFavorite ? "bi-heart-fill" : "bi-heart"}`}
+                            aria-hidden="true"
+                          ></i>
+                        </button>
+                      )}
+                      {onEdit && (
+                        <button
+                          className="icon-btn"
+                          onClick={() => onEdit(item)}
+                          aria-label={`Edit ${title}`}
+                        >
+                          <i className="bi bi-pencil" aria-hidden="true"></i>
+                        </button>
+                      )}
+                      {onDelete && (
+                        <button
+                          className="icon-btn is-danger"
+                          onClick={() => onDelete(item._id!)}
+                          aria-label="Delete Dog"
+                        >
+                          <i className="bi bi-trash3" aria-hidden="true"></i>
+                        </button>
+                      )}
+                    </div>
                   </div>
 
-                  {item.breed && (
-                    <span className="badge bg-primary-subtle text-primary border border-primary-subtle me-1 mb-2">
-                      <i className="bi bi-heart-fill me-1" aria-hidden="true"></i>
-                      {item.breed}
-                    </span>
-                  )}
-
-                  {item.shelterName && (
-                    <p className="small text-secondary mb-2">Shelter: <strong>{item.shelterName}</strong></p>
-                  )}
-
-                  <div className="small text-secondary mt-2">
-                    {item.age !== undefined && item.age !== null && (
-                      <div className="d-flex align-items-center mb-1">
-                        <i className="bi bi-calendar-heart text-muted me-2" aria-hidden="true"></i>
-                        <span>Age: <strong>{item.age} {item.age === 1 ? "year" : "years"}</strong></span>
-                      </div>
-                    )}
-
-                    {item.location && (
-                      <div className="d-flex align-items-center mb-1">
-                        <i className="bi bi-geo-alt text-muted me-2" aria-hidden="true"></i>
-                        <span>Location: <strong>{item.location}</strong></span>
-                      </div>
-                    )}
-
-                    {item.gender && (
-                      <div className="d-flex align-items-center mb-1">
-                        <i className="bi bi-gender-ambiguous text-muted me-2" aria-hidden="true"></i>
-                        <span>Gender: <strong>{item.gender.charAt(0).toUpperCase() + item.gender.slice(1)}</strong></span>
-                      </div>
-                    )}
-
-                    {item.size && (
-                      <div className="d-flex align-items-center mb-1">
-                        <i className="bi bi-arrows-angle-expand text-muted me-2" aria-hidden="true"></i>
-                        <span>Size: <strong>{item.size.charAt(0).toUpperCase() + item.size.slice(1)}</strong></span>
-                      </div>
-                    )}
-
-                    {item.intakeDate && (
-                      <div className="d-flex align-items-center mb-1">
-                        <i className="bi bi-calendar-plus text-muted me-2" aria-hidden="true"></i>
-                        <span>Intake date: <strong>{item.intakeDate.split("T")[0]}</strong></span>
-                      </div>
-                    )}
-
-                    {item.price !== undefined && item.price !== null && (
-                      <div className="d-flex align-items-center text-success fw-semibold mt-1">
-                        <i className="bi bi-tag-fill me-2" aria-hidden="true"></i>
-                        <span>Fee: ${typeof item.price === "number" ? item.price.toFixed(2) : item.price}</span>
-                      </div>
-                    )}
-
+                  <div className="dog-card-tags">
+                    {item.breed && <span className="badge dog-tag">{item.breed}</span>}
                     {item.status && item.status !== "available" && (
-                      <span className="badge bg-secondary-subtle text-secondary-emphasis mt-1">
-                        {item.status}
-                      </span>
-                    )}
-
-                    {item.description && (
-                      <p className="mt-2 mb-0 text-body-secondary">{item.description}</p>
-                    )}
-                    {onContactShelter && item.status === "available" && (
-                      <button
-                        type="button"
-                        className="btn btn-primary btn-sm mt-3"
-                        onClick={() => onContactShelter(item)}
-                      >
-                        Contact shelter
-                      </button>
-                    )}
-                    {onRequestPurchase && item.status === "available" && (
-                      <button
-                        type="button"
-                        className="btn btn-success btn-sm mt-3 ms-2"
-                        onClick={() => onRequestPurchase(item)}
-                      >
-                        Request to purchase
-                      </button>
+                      <span className={`badge dog-status is-${item.status}`}>{item.status}</span>
                     )}
                   </div>
+
+                  {item.price !== undefined && item.price !== null && (
+                    <p className="dog-fee num">
+                      <span className="dog-fee-label">Fee: </span>${typeof item.price === "number" ? item.price.toFixed(2) : item.price}
+                    </p>
+                  )}
+
+                  <ul className="dog-facts">
+                    {item.age !== undefined && item.age !== null && (
+                      <li>Age: <strong>{item.age} {item.age === 1 ? "year" : "years"}</strong></li>
+                    )}
+                    {item.size && (
+                      <li>Size: <strong>{item.size.charAt(0).toUpperCase() + item.size.slice(1)}</strong></li>
+                    )}
+                    {item.gender && (
+                      <li>Gender: <strong>{item.gender.charAt(0).toUpperCase() + item.gender.slice(1)}</strong></li>
+                    )}
+                    {item.intakeDate && (
+                      <li>Intake date: <strong className="num">{item.intakeDate.split("T")[0]}</strong></li>
+                    )}
+                    {item.location && (
+                      <li className="is-wide">Location: <strong>{item.location}</strong></li>
+                    )}
+                    {item.shelterName && (
+                      <li className="is-wide">Shelter: <strong>{item.shelterName}</strong></li>
+                    )}
+                  </ul>
+
+                  {item.description && <p className="dog-desc">{item.description}</p>}
+
+                  {(onContactShelter || onRequestPurchase) && item.status === "available" && (
+                    <div className="dog-card-actions">
+                      {onContactShelter && (
+                        <button
+                          type="button"
+                          className="btn btn-outline-secondary btn-sm"
+                          onClick={() => onContactShelter(item)}
+                        >
+                          Contact shelter
+                        </button>
+                      )}
+                      {onRequestPurchase && (
+                        <button
+                          type="button"
+                          className="btn btn-primary btn-sm"
+                          onClick={() => onRequestPurchase(item)}
+                        >
+                          Request to purchase
+                        </button>
+                      )}
+                    </div>
+                  )}
                 </div>
               </div>
             </div>

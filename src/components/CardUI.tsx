@@ -276,16 +276,63 @@ function CardUI() {
     }
   }
 
+  type View = typeof activeView;
+  const navItems: { view: View; label: string; icon: string; group: "dogs" | "activity" }[] = [
+    ...(canManageListings
+      ? [{ view: "manage" as View, label: "My Listings", icon: "bi-house-heart", group: "dogs" as const }]
+      : []),
+    { view: "browse", label: "Browse Dogs", icon: "bi-search", group: "dogs" },
+    { view: "saved", label: "Saved Dogs", icon: "bi-heart", group: "dogs" },
+    {
+      view: "inquiries",
+      label: canManageListings ? "Adoption Inquiries" : "My Inquiries",
+      icon: "bi-chat-left-text",
+      group: "activity",
+    },
+    {
+      view: "purchase-requests",
+      label: canManageListings ? "Purchase Requests" : "My Requests",
+      icon: "bi-receipt",
+      group: "activity",
+    },
+  ];
+
+  function renderNavItem(item: (typeof navItems)[number]) {
+    const isActive = activeView === item.view;
+    const showNotice = item.view === "purchase-requests" && purchaseRequestNotice && !isActive;
+    return (
+      <button
+        key={item.view}
+        type="button"
+        className={`sidenav-link ${isActive ? "active" : ""}`}
+        aria-pressed={isActive}
+        aria-current={isActive ? "page" : undefined}
+        onClick={() => {
+          if (item.view === "purchase-requests") setPurchaseRequestNotice("");
+          setActiveView(item.view);
+        }}
+      >
+        <i className={`bi ${item.icon}`} aria-hidden="true"></i>
+        {item.label}
+        {showNotice && <span className="sidenav-count">New</span>}
+      </button>
+    );
+  }
+
   return (
-    <main id="cardUIDiv" className="w-100">
-      <div className="card shadow-sm border-0 rounded-4 p-4 p-md-5 bg-white mb-4">
-        <div className="d-flex align-items-center gap-3 mb-4 border-bottom pb-3">
-          <div className="bg-primary-subtle text-primary rounded-circle d-flex align-items-center justify-content-center" style={{ width: "52px", height: "52px" }}>
-            <i className="bi bi-heart-fill fs-3" aria-hidden="true"></i>
-          </div>
-          <div className="ms-2">
-            <h1 className="h3 fw-bold text-body-emphasis mb-1">Welcome {getSessionName(session)}</h1>
-            <p className="text-secondary small mb-0">
+    <>
+      <nav className="sidenav" aria-label="Dog views">
+        <span className="sidenav-label">Dogs</span>
+        {navItems.filter((item) => item.group === "dogs").map(renderNavItem)}
+        <span className="sidenav-label">{canManageListings ? "Adopters" : "My activity"}</span>
+        {navItems.filter((item) => item.group === "activity").map(renderNavItem)}
+      </nav>
+
+      <main id="cardUIDiv" className="sheet">
+        <div className="sheet-head">
+          <div>
+            <h1>Welcome {getSessionName(session)}</h1>
+            <p>
               {activeView === "manage"
                 ? "Manage your adoption listings."
                 : activeView === "inquiries"
@@ -295,54 +342,6 @@ function CardUI() {
                   : "Find and save dogs from shelters."}
             </p>
           </div>
-        </div>
-
-        <div className="nav nav-pills nav-fill bg-light-subtle rounded-3 p-1 mb-4 border" aria-label="Dog views">
-          <button
-            type="button"
-            className={`nav-link fw-semibold rounded-2 ${activeView === "browse" ? "active" : ""}`}
-            aria-pressed={activeView === "browse"}
-            onClick={() => setActiveView("browse")}
-          >
-            Browse Dogs
-          </button>
-          <button
-            type="button"
-            className={`nav-link fw-semibold rounded-2 ${activeView === "saved" ? "active" : ""}`}
-            aria-pressed={activeView === "saved"}
-            onClick={() => setActiveView("saved")}
-          >
-            Saved Dogs
-          </button>
-          <button
-            type="button"
-            className={`nav-link fw-semibold rounded-2 ${activeView === "inquiries" ? "active" : ""}`}
-            aria-pressed={activeView === "inquiries"}
-            onClick={() => setActiveView("inquiries")}
-          >
-            {canManageListings ? "Adoption Inquiries" : "My Inquiries"}
-          </button>
-          <button
-            type="button"
-            className={`nav-link fw-semibold rounded-2 ${activeView === "purchase-requests" ? "active" : ""}`}
-            aria-pressed={activeView === "purchase-requests"}
-            onClick={() => {
-              setPurchaseRequestNotice("");
-              setActiveView("purchase-requests");
-            }}
-          >
-            {canManageListings ? "Purchase Requests" : "My Requests"}
-          </button>
-          {canManageListings && (
-            <button
-              type="button"
-              className={`nav-link fw-semibold rounded-2 ${activeView === "manage" ? "active" : ""}`}
-              aria-pressed={activeView === "manage"}
-              onClick={() => setActiveView("manage")}
-            >
-              My Listings
-            </button>
-          )}
         </div>
 
         {purchaseRequestNotice && (
@@ -385,8 +384,7 @@ function CardUI() {
           {/* Search and results */}
           <div className="col-12 col-lg-6">
             <div className="card h-100 border-0 bg-light-subtle shadow-sm rounded-3 p-4">
-              <h2 className="h5 fw-bold text-body-emphasis mb-3 d-flex align-items-center gap-2">
-                <i className="bi bi-search text-primary" aria-hidden="true"></i>
+              <h2 className="h5 mb-3">
                 My Listings
               </h2>
               <form onSubmit={handleSearch}>
@@ -433,8 +431,7 @@ function CardUI() {
           {canManageListings && (
             <div className="col-12 col-lg-6">
             <div className="card h-100 border-0 bg-light-subtle shadow-sm rounded-3 p-4">
-              <h2 className="h5 fw-bold text-body-emphasis mb-3 d-flex align-items-center gap-2">
-                <i className={editingCard ? "bi bi-pencil-square text-warning" : "bi bi-plus-circle-fill text-success"} aria-hidden="true"></i>
+              <h2 className="h5 mb-3">
                 {editingCard ? "Edit Dog Listing" : "Add a Shelter Dog"}
               </h2>
               <form onSubmit={handleSave}>
@@ -555,8 +552,8 @@ function CardUI() {
           )}
         </div>
         )}
-      </div>
-    </main>
+      </main>
+    </>
   );
 }
 

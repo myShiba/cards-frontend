@@ -1,16 +1,18 @@
-function PageTitle() {
+import ShibaMark from './ShibaMark';
+
+type PageTitleProps = {
+  /** Colour behind the mark, so its outline matches the surface it sits on. */
+  markOutline?: string;
+};
+
+function PageTitle({ markOutline }: PageTitleProps) {
   return (
-    <header className="text-center py-4 mb-4 border-bottom bg-white shadow-sm rounded-3">
-      <div className="container">
-        <h1 id="title" className="h2 fw-bold text-primary mb-1 d-flex align-items-center justify-content-center gap-2">
-          <i className="bi bi-layers-fill" aria-hidden="true"></i>
-          MyShiba Dog Shelter Manager
-        </h1>
-        <p className="text-secondary small mb-0 fw-semibold">
-          Adopt from a shelter and gain a new friend!
-        </p>
-      </div>
-    </header>
+    <a className="brand" href="/" aria-label="MyShiba home">
+      <ShibaMark className="brand-mark" outline={markOutline} />
+      <h1 id="title" className="brand-name">
+        MyShiba <small>Dog Shelter Manager</small>
+      </h1>
+    </a>
   );
 }
 
