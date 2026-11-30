@@ -1,0 +1,268 @@
+import { useEffect, useState, type FormEvent } from "react";
+import { apiFetch } from "../utils/api";
+import CardList, { type CardData } from "./CardList";
+
+const PAGE_SIZE = 12;
+
+interface Filters {
+  search: string;
+  breed: string;
+  location: string;
+  size: string;
+  minAge: string;
+  maxAge: string;
+}
+
+interface CatalogResponse {
+  dogs: CardData[];
+  page: number;
+  limit: number;
+  total: number;
+  pages: number;
+}
+
+const emptyFilters: Filters = {
+  search: "",
+  breed: "",
+  location: "",
+  size: "",
+  minAge: "",
+  maxAge: "",
+};
+
+function DogBrowser({ favoritesOnly = false }: { favoritesOnly?: boolean }) {
+  const [draftFilters, setDraftFilters] = useState(emptyFilters);
+  const [filters, setFilters] = useState(emptyFilters);
+  const [dogs, setDogs] = useState<CardData[]>([]);
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
+  const [pages, setPages] = useState(0);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [updatingFavoriteIds, setUpdatingFavoriteIds] = useState<string[]>([]);
+
+  useEffect(() => {
+    let isCurrentRequest = true;
+    const params = new URLSearchParams({
+      page: String(page),
+      limit: String(PAGE_SIZE),
+    });
+    if (favoritesOnly) params.set("favoritesOnly", "true");
+    for (const [key, value] of Object.entries(filters)) {
+      if (value.trim()) params.set(key, value.trim());
+    }
+
+    apiFetch<CatalogResponse>(`api/dogs?${params}`)
+      .then((response) => {
+        if (!isCurrentRequest) return;
+        if (!response.ok) {
+          setDogs([]);
+          setTotal(0);
+          setPages(0);
+          setError(response.error ?? "Could not load dog listings.");
+          return;
+        }
+        setDogs(response.data.dogs);
+        setTotal(response.data.total);
+        setPages(response.data.pages);
+      })
+      .catch((requestError: unknown) => {
+        if (!isCurrentRequest) return;
+        setDogs([]);
+        setTotal(0);
+        setPages(0);
+        setError(
+          requestError instanceof Error
+            ? requestError.message
+            : String(requestError),
+        );
+      })
+      .finally(() => {
+        if (isCurrentRequest) setIsLoading(false);
+      });
+
+    return () => {
+      isCurrentRequest = false;
+    };
+  }, [favoritesOnly, filters, page]);
+
+  function applyFilters(event: FormEvent<HTMLFormElement>): void {
+    event.preventDefault();
+    setIsLoading(true);
+    setError("");
+    setPage(1);
+    setFilters({ ...draftFilters });
+  }
+
+  function changePage(nextPage: number): void {
+    setIsLoading(true);
+    setError("");
+    setPage(nextPage);
+  }
+
+  async function toggleFavorite(dog: CardData): Promise<void> {
+    const id = dog._id;
+    if (!id || updatingFavoriteIds.includes(id)) return;
+    const isRemoving = Boolean(dog.isFavorite);
+    setUpdatingFavoriteIds((current) => [...current, id]);
+    setError("");
+
+    try {
+      const response = await apiFetch<null>(`api/favorites/${id}`, {
+        method: isRemoving ? "DELETE" : "PUT",
+      });
+      if (!response.ok) {
+        setError(response.error ?? "Could not update saved dogs.");
+        return;
+      }
+
+      if (favoritesOnly && isRemoving) {
+        setDogs((current) => current.filter((item) => item._id !== id));
+        setTotal((current) => Math.max(0, current - 1));
+        if (dogs.length === 1 && page > 1) setPage((current) => current - 1);
+      } else {
+        setDogs((current) =>
+          current.map((item) =>
+            item._id === id ? { ...item, isFavorite: !isRemoving } : item,
+          ),
+        );
+      }
+    } catch (requestError: unknown) {
+      setError(
+        requestError instanceof Error
+          ? requestError.message
+          : String(requestError),
+      );
+    } finally {
+      setUpdatingFavoriteIds((current) => current.filter((favoriteId) => favoriteId !== id));
+    }
+  }
+
+  const changeFilter = (key: keyof Filters, value: string) => {
+    setDraftFilters((current) => ({ ...current, [key]: value }));
+  };
+
+  return (
+    <section aria-labelledby="dogBrowserTitle">
+      <h2 id="dogBrowserTitle" className="h4 fw-bold mb-3">
+        {favoritesOnly ? "Saved Dogs" : "Browse Available Dogs"}
+      </h2>
+      <form className="card card-body bg-light-subtle mb-3" onSubmit={applyFilters}>
+        <div className="row g-2">
+          <div className="col-12 col-md-6">
+            <label htmlFor="catalogSearch" className="form-label">Search</label>
+            <input
+              id="catalogSearch"
+              className="form-control"
+              value={draftFilters.search}
+              onChange={(event) => changeFilter("search", event.target.value)}
+              placeholder="Name, breed, or description"
+            />
+          </div>
+          <div className="col-12 col-md-6">
+            <label htmlFor="catalogLocation" className="form-label">Location</label>
+            <input
+              id="catalogLocation"
+              className="form-control"
+              value={draftFilters.location}
+              onChange={(event) => changeFilter("location", event.target.value)}
+              placeholder="City or region"
+            />
+          </div>
+          <div className="col-12 col-sm-6 col-lg-3">
+            <label htmlFor="catalogBreed" className="form-label">Breed</label>
+            <input
+              id="catalogBreed"
+              className="form-control"
+              value={draftFilters.breed}
+              onChange={(event) => changeFilter("breed", event.target.value)}
+            />
+          </div>
+          <div className="col-12 col-sm-6 col-lg-3">
+            <label htmlFor="catalogSize" className="form-label">Size</label>
+            <select
+              id="catalogSize"
+              className="form-select"
+              value={draftFilters.size}
+              onChange={(event) => changeFilter("size", event.target.value)}
+            >
+              <option value="">Any size</option>
+              <option value="small">Small</option>
+              <option value="medium">Medium</option>
+              <option value="large">Large</option>
+              <option value="extra-large">Extra large</option>
+            </select>
+          </div>
+          <div className="col-6 col-lg-2">
+            <label htmlFor="catalogMinAge" className="form-label">Min age</label>
+            <input
+              id="catalogMinAge"
+              className="form-control"
+              type="number"
+              min="0"
+              step="1"
+              value={draftFilters.minAge}
+              onChange={(event) => changeFilter("minAge", event.target.value)}
+            />
+          </div>
+          <div className="col-6 col-lg-2">
+            <label htmlFor="catalogMaxAge" className="form-label">Max age</label>
+            <input
+              id="catalogMaxAge"
+              className="form-control"
+              type="number"
+              min="0"
+              step="1"
+              value={draftFilters.maxAge}
+              onChange={(event) => changeFilter("maxAge", event.target.value)}
+            />
+          </div>
+          <div className="col-12 d-flex gap-2">
+            <button type="submit" className="btn btn-primary" disabled={isLoading}>
+              Apply filters
+            </button>
+            <button
+              type="button"
+              className="btn btn-outline-secondary"
+              onClick={() => {
+                setDraftFilters(emptyFilters);
+                setIsLoading(true);
+                setError("");
+                setPage(1);
+                setFilters(emptyFilters);
+              }}
+            >
+              Clear filters
+            </button>
+          </div>
+        </div>
+      </form>
+
+      {error && <div className="alert alert-danger" role="alert">{error}</div>}
+      <p className="text-secondary" role="status" aria-live="polite">
+        {isLoading ? "Loading dogs..." : `${total} dog(s) found`}
+      </p>
+      {isLoading ? (
+        <div className="text-center p-4" role="status">
+          <span className="spinner-border" aria-hidden="true"></span>
+          <span className="visually-hidden">Loading dogs</span>
+        </div>
+      ) : dogs.length > 0 ? (
+        <CardList
+          cards={dogs}
+          onToggleFavorite={toggleFavorite}
+          updatingFavoriteIds={updatingFavoriteIds}
+          serverPagination={{ page, limit: PAGE_SIZE, total, pages, onPageChange: changePage }}
+        />
+      ) : (
+        !error && (
+          <p className="text-secondary">
+            {favoritesOnly ? "You haven't saved any dogs yet." : "No available dogs match those filters."}
+          </p>
+        )
+      )}
+    </section>
+  );
+}
+
+export default DogBrowser;

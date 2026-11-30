@@ -36,13 +36,18 @@ export async function apiFetch<T>(
   const session = getSession();
 
   const headers: Record<string, string> = {};
-  if (options.body !== undefined) headers["Content-Type"] = "application/json";
+  const isFormData = options.body instanceof FormData;
+  if (options.body !== undefined && !isFormData) headers["Content-Type"] = "application/json";
   if (session) headers["Authorization"] = `Bearer ${session.token}`;
 
   const response = await fetch(buildPath(route), {
     method: options.method ?? "GET",
     headers,
-    body: options.body === undefined ? undefined : JSON.stringify(options.body),
+    body: options.body === undefined
+      ? undefined
+      : options.body instanceof FormData
+        ? options.body
+        : JSON.stringify(options.body),
   });
 
   // 204 No Content (for example, after a delete) has no body to parse

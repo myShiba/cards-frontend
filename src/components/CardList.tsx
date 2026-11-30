@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { buildPath } from "../utils/buildPath";
 
 export interface CardData {
   _id?: string;
@@ -13,6 +14,18 @@ export interface CardData {
   intakeDate?: string;
   size?: string;
   userId?: string;
+  shelterName?: string;
+  status?: string;
+  photos?: string[];
+  isFavorite?: boolean;
+}
+
+interface ServerPagination {
+  page: number;
+  limit: number;
+  total: number;
+  pages: number;
+  onPageChange: (page: number) => void;
 }
 
 interface CardListProps {
@@ -20,9 +33,20 @@ interface CardListProps {
   initialItemsPerPage?: number;
   onDelete?: (id: string) => void;
   onEdit?: (card: CardData) => void;
+  onToggleFavorite?: (card: CardData) => void;
+  updatingFavoriteIds?: string[];
+  serverPagination?: ServerPagination;
 }
 
-function CardList({ cards, initialItemsPerPage = 4, onDelete, onEdit }: CardListProps) {
+function CardList({
+  cards,
+  initialItemsPerPage = 4,
+  onDelete,
+  onEdit,
+  onToggleFavorite,
+  updatingFavoriteIds = [],
+  serverPagination,
+}: CardListProps) {
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(initialItemsPerPage);
   const [prevCards, setPrevCards] = useState(cards);
@@ -37,17 +61,26 @@ function CardList({ cards, initialItemsPerPage = 4, onDelete, onEdit }: CardList
     return null;
   }
 
-  const totalItems = cards.length;
-  const totalPages = Math.max(1, Math.ceil(totalItems / itemsPerPage));
-  const validCurrentPage = Math.min(currentPage, totalPages);
+  const totalItems = serverPagination?.total ?? cards.length;
+  const totalPages = serverPagination
+    ? Math.max(1, serverPagination.pages)
+    : Math.max(1, Math.ceil(totalItems / itemsPerPage));
+  const validCurrentPage = serverPagination
+    ? serverPagination.page
+    : Math.min(currentPage, totalPages);
 
-  const startIndex = (validCurrentPage - 1) * itemsPerPage;
-  const endIndex = Math.min(startIndex + itemsPerPage, totalItems);
-  const currentCards = cards.slice(startIndex, endIndex);
+  const startIndex = totalItems > 0
+    ? (validCurrentPage - 1) * (serverPagination?.limit ?? itemsPerPage)
+    : 0;
+  const currentCards = serverPagination
+    ? cards
+    : cards.slice(startIndex, startIndex + itemsPerPage);
+  const endIndex = Math.min(startIndex + currentCards.length, totalItems);
 
   const goToPage = (page: number) => {
     if (page >= 1 && page <= totalPages) {
-      setCurrentPage(page);
+      if (serverPagination) serverPagination.onPageChange(page);
+      else setCurrentPage(page);
     }
   };
 
@@ -59,26 +92,28 @@ function CardList({ cards, initialItemsPerPage = 4, onDelete, onEdit }: CardList
           Showing <strong>{totalItems > 0 ? startIndex + 1 : 0}–{endIndex}</strong> of <strong>{totalItems}</strong> dog(s)
         </span>
 
-        <div className="d-flex align-items-center gap-2">
-          <label htmlFor="itemsPerPageSelect" className="form-label mb-0 small text-secondary fw-medium">
-            Per page:
-          </label>
-          <select
-            id="itemsPerPageSelect"
-            className="form-select form-select-sm w-auto"
-            value={itemsPerPage}
-            onChange={(e) => {
-              setItemsPerPage(Number(e.target.value));
-              setCurrentPage(1);
-            }}
-          >
-            <option value={2}>2</option>
-            <option value={4}>4</option>
-            <option value={6}>6</option>
-            <option value={8}>8</option>
-            <option value={12}>12</option>
-          </select>
-        </div>
+        {!serverPagination && (
+          <div className="d-flex align-items-center gap-2">
+            <label htmlFor="itemsPerPageSelect" className="form-label mb-0 small text-secondary fw-medium">
+              Per page:
+            </label>
+            <select
+              id="itemsPerPageSelect"
+              className="form-select form-select-sm w-auto"
+              value={itemsPerPage}
+              onChange={(e) => {
+                setItemsPerPage(Number(e.target.value));
+                setCurrentPage(1);
+              }}
+            >
+              <option value={2}>2</option>
+              <option value={4}>4</option>
+              <option value={6}>6</option>
+              <option value={8}>8</option>
+              <option value={12}>12</option>
+            </select>
+          </div>
+        )}
       </div>
 
       {/* Paginated Cards Grid */}
@@ -88,12 +123,53 @@ function CardList({ cards, initialItemsPerPage = 4, onDelete, onEdit }: CardList
           return (
             <div key={item._id || `${startIndex + index}`} className="col">
               <div className="card h-100 border shadow-sm rounded-3">
+                {item.photos?.length ? (
+                  <div className="card-img-top">
+                    <img
+                      src={buildPath(`/uploads/${item.photos[0]}`)}
+                      className="w-100"
+                      alt={title}
+                      loading="lazy"
+                      style={{ aspectRatio: "16 / 10", objectFit: "cover" }}
+                    />
+                    {item.photos.length > 1 && (
+                      <div className="d-flex gap-1 p-1 overflow-auto">
+                        {item.photos.slice(1).map((photo, photoIndex) => (
+                          <img
+                            key={photo}
+                            src={buildPath(`/uploads/${photo}`)}
+                            alt={`${title}, photo ${photoIndex + 2}`}
+                            loading="lazy"
+                            width="64"
+                            height="48"
+                            className="rounded object-fit-cover"
+                          />
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                ) : null}
                 <div className="card-body p-3">
                   <div className="d-flex justify-content-between align-items-start mb-2">
                     <h3 className="h6 fw-bold text-body-emphasis mb-0 text-truncate">
                       <i className="bi bi-award-fill text-primary me-2" aria-hidden="true"></i>
                       {title}
                     </h3>
+                    {onToggleFavorite && item._id && (
+                      <button
+                        type="button"
+                        className="btn btn-outline-danger btn-sm border-0 p-0 ms-1"
+                        onClick={() => onToggleFavorite(item)}
+                        disabled={updatingFavoriteIds.includes(item._id)}
+                        aria-label={`${item.isFavorite ? "Remove" : "Save"} ${title} ${item.isFavorite ? "from" : "to"} saved dogs`}
+                        aria-pressed={Boolean(item.isFavorite)}
+                      >
+                        <i
+                          className={`bi ${item.isFavorite ? "bi-heart-fill" : "bi-heart"}`}
+                          aria-hidden="true"
+                        ></i>
+                      </button>
+                    )}
                     {onDelete && (
                       <button
                         className="btn btn-outline-danger btn-sm border-0 p-0"
@@ -119,6 +195,10 @@ function CardList({ cards, initialItemsPerPage = 4, onDelete, onEdit }: CardList
                       <i className="bi bi-heart-fill me-1" aria-hidden="true"></i>
                       {item.breed}
                     </span>
+                  )}
+
+                  {item.shelterName && (
+                    <p className="small text-secondary mb-2">Shelter: <strong>{item.shelterName}</strong></p>
                   )}
 
                   <div className="small text-secondary mt-2">
@@ -164,6 +244,12 @@ function CardList({ cards, initialItemsPerPage = 4, onDelete, onEdit }: CardList
                       </div>
                     )}
 
+                    {item.status && item.status !== "available" && (
+                      <span className="badge bg-secondary-subtle text-secondary-emphasis mt-1">
+                        {item.status}
+                      </span>
+                    )}
+
                     {item.description && (
                       <p className="mt-2 mb-0 text-body-secondary">{item.description}</p>
                     )}
@@ -192,7 +278,11 @@ function CardList({ cards, initialItemsPerPage = 4, onDelete, onEdit }: CardList
               </button>
             </li>
 
-            {Array.from({ length: totalPages }, (_, i) => i + 1).map((pageNum) => (
+            {serverPagination ? (
+              <li className="page-item disabled" aria-current="page">
+                <span className="page-link">Page {validCurrentPage} of {totalPages}</span>
+              </li>
+            ) : Array.from({ length: totalPages }, (_, i) => i + 1).map((pageNum) => (
               <li
                 key={pageNum}
                 className={`page-item ${pageNum === validCurrentPage ? "active" : ""}`}

@@ -1,7 +1,9 @@
-import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { apiFetch } from "../utils/api";
+import { buildPath } from "../utils/buildPath";
 import { getSession, getSessionName } from "../utils/session";
 import CardList, { type CardData } from "./CardList";
+import DogBrowser from "./DogBrowser";
 
 type Feedback = { text: string; isError: boolean } | null;
 
@@ -28,6 +30,9 @@ function CardUI() {
   // the page is still on screen, and later renders must not depend on it.
   const [session] = useState(() => getSession()!);
   const canManageListings = session.role === "shelter";
+  const [activeView, setActiveView] = useState<"browse" | "saved" | "manage">(
+    canManageListings ? "manage" : "browse",
+  );
   const cardsRoute = `api/users/${session.id}/dogs`;
 
   const [cards, setCards] = useState<CardData[]>([]);
@@ -47,6 +52,8 @@ function CardUI() {
   const [intakeDate, setIntakeDate] = useState("");
   const [size, setSize] = useState("");
   const [editingCard, setEditingCard] = useState<CardData | null>(null);
+  const [photoFiles, setPhotoFiles] = useState<File[]>([]);
+  const photoInputRef = useRef<HTMLInputElement>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [formFeedback, setFormFeedback] = useState<Feedback>(null);
 
@@ -60,12 +67,13 @@ function CardUI() {
   // Show the user's whole collection when the page first opens. The effect
   // only starts the request; the page updates when the answer arrives.
   useEffect(() => {
+    if (!canManageListings) return;
     fetchCards(cardsRoute).then((result) => {
       setCards(result.cards);
       setSearchFeedback(result.feedback);
       setIsSearching(false);
     });
-  }, [cardsRoute]);
+  }, [cardsRoute, canManageListings]);
 
   function resetForm(): void {
     setEditingCard(null);
@@ -78,6 +86,8 @@ function CardUI() {
     setGender("");
     setIntakeDate("");
     setSize("");
+    setPhotoFiles([]);
+    if (photoInputRef.current) photoInputRef.current.value = "";
   }
 
   function startEditing(card: CardData): void {
@@ -91,6 +101,8 @@ function CardUI() {
     setGender(card.gender ?? "");
     setIntakeDate(card.intakeDate?.split("T")[0] ?? "");
     setSize(card.size ?? "");
+    setPhotoFiles([]);
+    if (photoInputRef.current) photoInputRef.current.value = "";
     setFormFeedback(null);
   }
 
@@ -105,6 +117,14 @@ function CardUI() {
     e.preventDefault();
     if (!canManageListings) {
       setFormFeedback({ text: "Only shelter accounts can manage dog listings.", isError: true });
+      return;
+    }
+    if ((editingCard?.photos?.length ?? 0) + photoFiles.length > 5) {
+      setFormFeedback({ text: "A dog can have at most 5 photos.", isError: true });
+      return;
+    }
+    if (photoFiles.some((file) => file.size > 5 * 1024 * 1024)) {
+      setFormFeedback({ text: "Each photo must be no larger than 5 MB.", isError: true });
       return;
     }
 
@@ -134,19 +154,67 @@ function CardUI() {
         return;
       }
 
+      let savedDog = res.data;
+      let photoUploadError = "";
+      if (photoFiles.length > 0) {
+        const formData = new FormData();
+        photoFiles.forEach((file) => formData.append("photos", file));
+        try {
+          const photoRes = await apiFetch<CardData>(`api/dogs/${res.data._id}/photos`, {
+            method: "POST",
+            body: formData,
+          });
+          if (photoRes.ok) savedDog = photoRes.data;
+          else photoUploadError = photoRes.error ?? "Photo upload failed.";
+        } catch (error: unknown) {
+          photoUploadError = error instanceof Error ? error.message : String(error);
+        }
+      }
+
       if (editingCard) {
         // Swap the old version of the card for the updated one
-        setCards((current) => current.map((c) => (c._id === res.data._id ? res.data : c)));
-        setFormFeedback({ text: "Dog listing updated successfully!", isError: false });
+        setCards((current) => current.map((c) => (c._id === savedDog._id ? savedDog : c)));
+        setFormFeedback({
+          text: photoUploadError
+            ? `Listing updated, but photos could not be uploaded: ${photoUploadError}`
+            : "Dog listing updated successfully!",
+          isError: Boolean(photoUploadError),
+        });
       } else {
-        setCards((current) => [...current, res.data]);
-        setFormFeedback({ text: "Dog has been added to the shelter listings", isError: false });
+        setCards((current) => [...current, savedDog]);
+        setFormFeedback({
+          text: photoUploadError
+            ? `Listing created, but photos could not be uploaded: ${photoUploadError}`
+            : "Dog has been added to the shelter listings",
+          isError: Boolean(photoUploadError),
+        });
       }
       resetForm();
     } catch (error: unknown) {
       setFormFeedback({ text: (error as Error).toString(), isError: true });
     } finally {
       setIsSaving(false);
+    }
+  }
+
+  async function handleRemovePhoto(filename: string): Promise<void> {
+    if (!editingCard?._id) return;
+    try {
+      const res = await apiFetch<CardData>(
+        `api/dogs/${editingCard._id}/photos/${encodeURIComponent(filename)}`,
+        { method: "DELETE" },
+      );
+      if (!res.ok) {
+        setFormFeedback({ text: "API Error: " + res.error, isError: true });
+        return;
+      }
+      setEditingCard(res.data);
+      setCards((current) => current.map((card) => card._id === res.data._id ? res.data : card));
+    } catch (error: unknown) {
+      setFormFeedback({
+        text: error instanceof Error ? error.message : String(error),
+        isError: true,
+      });
     }
   }
 
@@ -178,17 +246,51 @@ function CardUI() {
           </div>
           <div className="ms-2">
             <h1 className="h3 fw-bold text-body-emphasis mb-1">Welcome {getSessionName(session)}</h1>
-            <p className="text-secondary small mb-0">Manage your adoption listings.</p>
+            <p className="text-secondary small mb-0">
+              {activeView === "manage" ? "Manage your adoption listings." : "Find and save dogs from shelters."}
+            </p>
           </div>
         </div>
 
+        <div className="nav nav-pills nav-fill bg-light-subtle rounded-3 p-1 mb-4 border" aria-label="Dog views">
+          <button
+            type="button"
+            className={`nav-link fw-semibold rounded-2 ${activeView === "browse" ? "active" : ""}`}
+            aria-pressed={activeView === "browse"}
+            onClick={() => setActiveView("browse")}
+          >
+            Browse Dogs
+          </button>
+          <button
+            type="button"
+            className={`nav-link fw-semibold rounded-2 ${activeView === "saved" ? "active" : ""}`}
+            aria-pressed={activeView === "saved"}
+            onClick={() => setActiveView("saved")}
+          >
+            Saved Dogs
+          </button>
+          {canManageListings && (
+            <button
+              type="button"
+              className={`nav-link fw-semibold rounded-2 ${activeView === "manage" ? "active" : ""}`}
+              aria-pressed={activeView === "manage"}
+              onClick={() => setActiveView("manage")}
+            >
+              My Listings
+            </button>
+          )}
+        </div>
+
+        {activeView === "browse" || activeView === "saved" ? (
+          <DogBrowser favoritesOnly={activeView === "saved"} />
+        ) : (
         <div className="row g-4">
           {/* Search and results */}
           <div className="col-12 col-lg-6">
             <div className="card h-100 border-0 bg-light-subtle shadow-sm rounded-3 p-4">
               <h2 className="h5 fw-bold text-body-emphasis mb-3 d-flex align-items-center gap-2">
                 <i className="bi bi-search text-primary" aria-hidden="true"></i>
-                Find a Dog
+                My Listings
               </h2>
               <form onSubmit={handleSearch}>
                 <div className="mb-3">
@@ -284,7 +386,49 @@ function CardUI() {
                       <option value="small">Small</option>
                       <option value="medium">Medium</option>
                       <option value="large">Large</option>
+                      <option value="extra-large">Extra large</option>
                     </select>
+                  </div>
+                  {editingCard?.photos?.length ? (
+                    <div className="col-12">
+                      <p className="form-label fw-semibold mb-2">Current photos</p>
+                      <div className="d-flex flex-wrap gap-2">
+                        {editingCard.photos.map((photo) => (
+                          <div key={photo} className="position-relative">
+                            <img
+                              src={buildPath(`/uploads/${photo}`)}
+                              alt="Current dog listing"
+                              width="96"
+                              height="72"
+                              className="rounded object-fit-cover"
+                            />
+                            <button
+                              type="button"
+                              className="btn btn-danger btn-sm position-absolute top-0 end-0"
+                              aria-label="Remove photo"
+                              onClick={() => handleRemovePhoto(photo)}
+                            >
+                              ×
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ) : null}
+                  <div className="col-12">
+                    <label htmlFor="dogPhotos" className="form-label fw-semibold">
+                      {editingCard ? "Add photos" : "Dog photos"}
+                    </label>
+                    <input
+                      ref={photoInputRef}
+                      type="file"
+                      className="form-control"
+                      id="dogPhotos"
+                      accept="image/jpeg,image/png,image/webp"
+                      multiple
+                      onChange={(event) => setPhotoFiles(Array.from(event.target.files ?? []))}
+                    />
+                    <div className="form-text">Up to 5 JPEG, PNG, or WebP images, 5 MB each.</div>
                   </div>
                 </div>
                 <button type="submit" id="addCardButton" className="btn btn-primary px-4 py-2 fw-semibold d-flex align-items-center justify-content-center gap-2 w-100" disabled={isSaving}>
@@ -312,20 +456,8 @@ function CardUI() {
             </div>
             </div>
           )}
-          {!canManageListings && (
-              <div className="col-12 col-lg-6">
-                <div className="card h-100 border-0 bg-light-subtle shadow-sm rounded-3 p-4">
-                  <h2 className="h5 fw-bold text-body-emphasis mb-2">
-                    <i className="bi bi-house-heart text-primary me-2" aria-hidden="true"></i>
-                    Shelter accounts only
-                  </h2>
-                  <p className="text-secondary mb-0">
-                    Only shelter accounts can add or manage dog listings. You can browse and search available dogs here.
-                  </p>
-                </div>
-              </div>
-          )}
         </div>
+        )}
       </div>
     </main>
   );

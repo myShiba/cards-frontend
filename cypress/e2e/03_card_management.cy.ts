@@ -38,7 +38,7 @@ describe("03 - Card Creation & Management", () => {
     cy.get("#description").should("be.visible");
     cy.get("#gender").should("be.visible").find("option").should("have.length", 4);
     cy.get("#intakeDate").should("be.visible").and("have.attr", "type", "date");
-    cy.get("#size").should("be.visible").find("option").should("have.length", 4);
+    cy.get("#size").should("be.visible").find("option").should("have.length", 5);
 
     cy.get("#addCardButton")
       .should("be.visible")
@@ -139,6 +139,45 @@ describe("03 - Card Creation & Management", () => {
     cy.contains("h2", "Add a Shelter Dog").should("be.visible");
   });
 
+  it("should upload and display photos on a dog listing", () => {
+    const updatedDog = {
+      _id: "card_01",
+      name: "Bugs Bunny",
+      breed: "Tune Squad",
+      userId: USER_ID,
+      photos: ["new-photo.png"],
+    };
+    cy.intercept("PATCH", "**/api/dogs/card_01", {
+      statusCode: 200,
+      body: updatedDog,
+    }).as("updateDog");
+    cy.intercept("POST", "**/api/dogs/card_01/photos", {
+      statusCode: 200,
+      body: updatedDog,
+    }).as("uploadPhotos");
+
+    cy.get("#cardListContainer .card").first().within(() => {
+      cy.get("button[aria-label='Edit Bugs Bunny']").click();
+    });
+    cy.get("#dogPhotos").selectFile({
+      contents: Cypress.Buffer.from(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jC4sAAAAASUVORK5CYII=",
+        "base64",
+      ),
+      fileName: "poppy.png",
+      mimeType: "image/png",
+    });
+    cy.get("#addCardButton").click();
+
+    cy.wait("@updateDog");
+    cy.wait("@uploadPhotos").then(({ request }) => {
+      expect(request.headers["content-type"]).to.include("multipart/form-data");
+    });
+    cy.get('#cardListContainer img[alt="Bugs Bunny"]')
+      .should("have.attr", "src")
+      .and("include", "/uploads/new-photo.png");
+  });
+
   it("should cancel an edit without saving", () => {
     cy.get("#cardListContainer .card").first().within(() => {
       cy.get("button[aria-label='Edit Bugs Bunny']").click();
@@ -152,10 +191,15 @@ describe("03 - Card Creation & Management", () => {
   it("should not let adopter accounts manage dog listings", () => {
     cy.clearSession();
     cy.setSession({ id: USER_ID, role: "user" });
+    cy.intercept("GET", "**/api/dogs*", {
+      statusCode: 200,
+      body: { dogs: [], page: 1, limit: 12, total: 0, pages: 0 },
+    }).as("browseDogs");
     cy.visit("/dogs");
-    cy.wait("@loadCards");
+    cy.wait("@browseDogs");
 
-    cy.contains("h2", "Shelter accounts only").should("be.visible");
+    cy.contains("h2", "Browse Available Dogs").should("be.visible");
+    cy.get("button").contains("My Listings").should("not.exist");
     cy.get("#addCardButton").should("not.exist");
     cy.get("#cardListContainer button[aria-label='Delete Dog']").should("not.exist");
     cy.get("#cardListContainer button[aria-label='Edit Card']").should("not.exist");
