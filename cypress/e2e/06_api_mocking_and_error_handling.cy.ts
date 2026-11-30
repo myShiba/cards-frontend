@@ -10,7 +10,7 @@ describe("06 - Network Edge Cases, Error Handling & Loading States", () => {
     }).as("serverErrorLogin");
 
     cy.visit("/");
-    cy.loginByUI("johnaedo", "password");
+    cy.loginByUI("myshibashelter", "password");
     cy.wait("@serverErrorLogin");
 
     cy.get("#loginResult")
@@ -47,7 +47,7 @@ describe("06 - Network Edge Cases, Error Handling & Loading States", () => {
     }).as("slowLogin");
 
     cy.visit("/");
-    cy.get("#loginName").type("johnaedo");
+    cy.get("#loginName").type("myshibashelter");
     cy.get("#loginPassword").type("ucf123!");
     cy.get("#loginButton").click();
 

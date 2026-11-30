@@ -66,6 +66,40 @@ describe("01 - Authentication & User Registration Flows", () => {
     });
   });
 
+  it("should request a password reset and submit the reset code", () => {
+    cy.intercept("POST", "**/api/auth/forgot-password", {
+      statusCode: 200,
+      body: { message: "If an account exists for that email, a password reset code has been sent" },
+    }).as("passwordResetRequest");
+    cy.intercept("POST", "**/api/auth/reset-password", {
+      statusCode: 200,
+      body: { message: "Password reset successfully" },
+    }).as("passwordReset");
+
+    cy.get("#forgotPasswordButton").click();
+    cy.get("#resetEmail").type("adopter@example.test");
+    cy.get("#requestPasswordResetButton").click();
+    cy.wait("@passwordResetRequest")
+      .its("request.body")
+      .should("deep.equal", { email: "adopter@example.test" });
+
+    cy.get("#resetCode").type("123456");
+    cy.get("#newPassword").type("new-password-123");
+    cy.get("#resetPasswordButton").click();
+    cy.wait("@passwordReset")
+      .its("request.body")
+      .should("deep.equal", {
+        email: "adopter@example.test",
+        code: "123456",
+        newPassword: "new-password-123",
+      });
+
+    cy.get("#loginName").should("be.visible");
+    cy.get("#registerResult")
+      .should("be.visible")
+      .and("contain.text", "Password reset successfully");
+  });
+
   it("should log in successfully, save the token, and redirect to /dogs", () => {
     cy.fixture("users.json").then((users) => {
       cy.intercept("POST", "**/api/auth/login", {
@@ -236,7 +270,7 @@ describe("01 - Authentication & User Registration Flows", () => {
     cy.registerByUI({
       firstName: "John",
       lastName: "Aedo",
-      login: "johnaedo",
+      login: "myshibashelter",
       email: "existing@example.com",
       password: "password123",
     });

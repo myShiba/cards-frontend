@@ -17,11 +17,15 @@ function startSession({ token, user }: AuthResponse): void {
 function Login() {
   const [isRegisterMode, setIsRegisterMode] = useState(false);
   const [isVerificationMode, setIsVerificationMode] = useState(false);
+  const [passwordResetStep, setPasswordResetStep] = useState<"request" | "confirm" | null>(null);
   const [message, setMessage] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [pendingEmail, setPendingEmail] = useState("");
   const [verificationCode, setVerificationCode] = useState("");
+  const [resetEmail, setResetEmail] = useState("");
+  const [resetCode, setResetCode] = useState("");
+  const [newPassword, setNewPassword] = useState("");
 
   // Login form state
   const [loginName, setLoginName] = useState("");
@@ -155,6 +159,84 @@ function Login() {
     }
   }
 
+  async function doRequestPasswordReset(event: FormEvent): Promise<void> {
+    event.preventDefault();
+    setIsLoading(true);
+    setMessage("");
+    setSuccessMessage("");
+
+    try {
+      const res = await apiFetch<{ message: string }>("api/auth/forgot-password", {
+        method: "POST",
+        body: { email: resetEmail },
+      });
+
+      if (!res.ok) {
+        setMessage(res.error ?? "Could not request a password reset.");
+      } else {
+        setPasswordResetStep("confirm");
+        setSuccessMessage(res.data.message);
+      }
+    } catch (error: unknown) {
+      setMessage((error as Error).toString());
+    } finally {
+      setIsLoading(false);
+    }
+  }
+
+  async function doResetPassword(event: FormEvent): Promise<void> {
+    event.preventDefault();
+    setIsLoading(true);
+    setMessage("");
+    setSuccessMessage("");
+
+    try {
+      const res = await apiFetch<{ message: string }>("api/auth/reset-password", {
+        method: "POST",
+        body: { email: resetEmail, code: resetCode, newPassword },
+      });
+
+      if (!res.ok) {
+        setMessage(res.error ?? "Could not reset the password.");
+      } else {
+        setPasswordResetStep(null);
+        setPassword("");
+        setLoginName("");
+        setResetCode("");
+        setNewPassword("");
+        setSuccessMessage("Password reset successfully. You can now sign in.");
+      }
+    } catch (error: unknown) {
+      setMessage((error as Error).toString());
+    } finally {
+      setIsLoading(false);
+    }
+  }
+
+  function returnToLogin(): void {
+    setPasswordResetStep(null);
+    setResetCode("");
+    setNewPassword("");
+    setMessage("");
+    setSuccessMessage("");
+  }
+
+  let title = "Account Login";
+  let subtitle = "Welcome to MyShiba";
+  if (isVerificationMode) {
+    title = "Verify your email";
+    subtitle = "Email verification";
+  } else if (passwordResetStep === "request") {
+    title = "Forgot your password?";
+    subtitle = "Password reset";
+  } else if (passwordResetStep === "confirm") {
+    title = "Choose a new password";
+    subtitle = "Password reset";
+  } else if (isRegisterMode) {
+    title = "Join MyShiba";
+    subtitle = "Shelter or adopter registration";
+  }
+
   return (
     <main className="auth-panel">
       <div
@@ -162,24 +244,12 @@ function Login() {
         className="card p-4 p-md-5 w-100"
       >
         <div className="mb-4">
-          <h2 className="h3 mb-1">
-            {isVerificationMode
-              ? "Verify your email"
-              : isRegisterMode
-                ? "Join MyShiba"
-                : "Account Login"}
-          </h2>
-          <p id="inner-title" className="text-secondary mb-0">
-            {isVerificationMode
-              ? "Email verification"
-              : isRegisterMode
-                ? "Shelter or adopter registration"
-                : "Welcome to MyShiba"}
-          </p>
+          <h2 className="h3 mb-1">{title}</h2>
+          <p id="inner-title" className="text-secondary mb-0">{subtitle}</p>
         </div>
 
         {/* Mode Switcher Tabs */}
-        {!isVerificationMode && (
+        {!isVerificationMode && !passwordResetStep && (
           <div className="nav nav-pills nav-fill bg-light-subtle rounded-3 p-1 mb-4 border">
             <button
               type="button"
@@ -209,7 +279,94 @@ function Login() {
           </div>
         )}
 
-        {!isRegisterMode && !isVerificationMode ? (
+        {passwordResetStep === "request" ? (
+          <form onSubmit={doRequestPasswordReset}>
+            <p className="text-body-secondary text-center mb-3">
+              Enter the email address associated with your account.
+            </p>
+            <div className="form-floating mb-3">
+              <input
+                type="email"
+                className="form-control"
+                id="resetEmail"
+                placeholder="Email Address"
+                value={resetEmail}
+                onChange={(e) => setResetEmail(e.target.value)}
+                required
+                autoComplete="email"
+              />
+              <label htmlFor="resetEmail">Email Address</label>
+            </div>
+            <button
+              type="submit"
+              id="requestPasswordResetButton"
+              className="btn btn-primary btn-lg w-100 fw-semibold"
+              disabled={isLoading}
+            >
+              {isLoading ? "Sending code..." : "Send reset code"}
+            </button>
+            <button type="button" className="btn btn-link w-100 mt-2" onClick={returnToLogin}>
+              Back to login
+            </button>
+          </form>
+        ) : passwordResetStep === "confirm" ? (
+          <form onSubmit={doResetPassword}>
+            <p className="text-body-secondary text-center mb-3">
+              If an account exists for <strong>{resetEmail}</strong>, a reset code was sent.
+            </p>
+            <div className="form-floating mb-3">
+              <input
+                type="text"
+                className="form-control"
+                id="resetCode"
+                placeholder="Reset code"
+                value={resetCode}
+                onChange={(e) => setResetCode(e.target.value)}
+                required
+                inputMode="numeric"
+                pattern="[0-9]{6}"
+                maxLength={6}
+                autoComplete="one-time-code"
+              />
+              <label htmlFor="resetCode">6-digit reset code</label>
+            </div>
+            <div className="form-floating mb-3">
+              <input
+                type="password"
+                className="form-control"
+                id="newPassword"
+                placeholder="New password"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                required
+                autoComplete="new-password"
+              />
+              <label htmlFor="newPassword">New password</label>
+            </div>
+            <button
+              type="submit"
+              id="resetPasswordButton"
+              className="btn btn-primary btn-lg w-100 fw-semibold"
+              disabled={isLoading}
+            >
+              {isLoading ? "Resetting password..." : "Reset password"}
+            </button>
+            <button
+              type="button"
+              className="btn btn-link w-100 mt-2"
+              onClick={() => {
+                setPasswordResetStep("request");
+                setMessage("");
+                setSuccessMessage("");
+              }}
+            >
+              Send another code or use a different email
+            </button>
+            <button type="button" className="btn btn-link w-100" onClick={returnToLogin}>
+              Back to login
+            </button>
+          </form>
+        ) : !isRegisterMode && !isVerificationMode ? (
           /* Login Form */
           <form onSubmit={doLogin}>
             <div className="form-floating mb-3">
@@ -243,6 +400,19 @@ function Login() {
                 <i className="bi bi-key me-2" aria-hidden="true"></i>Password
               </label>
             </div>
+
+            <button
+              type="button"
+              id="forgotPasswordButton"
+              className="btn btn-link w-100 text-end p-0 mb-3"
+              onClick={() => {
+                setPasswordResetStep("request");
+                setMessage("");
+                setSuccessMessage("");
+              }}
+            >
+              Forgot password?
+            </button>
 
             <button
               type="submit"

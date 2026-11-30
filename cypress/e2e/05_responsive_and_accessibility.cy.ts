@@ -74,7 +74,7 @@ describe("05 - Responsive Layout & Accessibility Testing", () => {
       }).as("enterLogin");
 
       cy.visit("/");
-      cy.get("#loginName").type("johnaedo");
+      cy.get("#loginName").type("myshibashelter");
       cy.get("#loginPassword").type("ucf123!{enter}");
 
       cy.wait("@enterLogin");
