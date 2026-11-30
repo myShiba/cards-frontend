@@ -16,7 +16,7 @@ function App() {
     <Router>
       <Routes>
         <Route path="/" element={<LoginPage />} />
-        <Route path="/cards" element={<RequireLogin><CardPage /></RequireLogin>} />
+        <Route path="/dogs" element={<RequireLogin><CardPage /></RequireLogin>} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </Router>

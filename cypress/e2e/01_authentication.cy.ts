@@ -59,14 +59,14 @@ describe("01 - Authentication & User Registration Flows", () => {
         .and("contain.text", "Invalid login or password");
 
       // Verify user was not logged in
-      cy.url().should("not.include", "/cards");
+      cy.url().should("not.include", "/dogs");
       cy.window().then((win) => {
         expect(win.localStorage.getItem("user_data")).to.be.null;
       });
     });
   });
 
-  it("should log in successfully, save the token, and redirect to /cards", () => {
+  it("should log in successfully, save the token, and redirect to /dogs", () => {
     cy.fixture("users.json").then((users) => {
       cy.intercept("POST", "**/api/auth/login", {
         statusCode: 200,
@@ -90,7 +90,7 @@ describe("01 - Authentication & User Registration Flows", () => {
           password: users.validUser.password,
         });
 
-      cy.url().should("include", "/cards");
+      cy.url().should("include", "/dogs");
 
       // Verify the session was saved
       cy.window().then((win) => {
@@ -171,7 +171,7 @@ describe("01 - Authentication & User Registration Flows", () => {
         .and("contain.text", "Email verified! Logging you in...");
 
       // Wait for the timeout redirection
-      cy.url({ timeout: 4000 }).should("include", "/cards");
+      cy.url({ timeout: 4000 }).should("include", "/dogs");
 
       cy.window().then((win) => {
         const stored = win.localStorage.getItem("user_data");
@@ -202,6 +202,6 @@ describe("01 - Authentication & User Registration Flows", () => {
       .should("be.visible")
       .and("contain.text", "A user with that login already exists");
 
-    cy.url().should("not.include", "/cards");
+    cy.url().should("not.include", "/dogs");
   });
 });

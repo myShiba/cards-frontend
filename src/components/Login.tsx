@@ -59,7 +59,7 @@ function Login() {
         setMessage(res.error ?? "Login failed");
       } else {
         startSession(res.data);
-        window.location.href = "/cards";
+        window.location.href = "/dogs";
       }
     } catch (error: unknown) {
       setMessage((error as Error).toString());
@@ -119,7 +119,7 @@ function Login() {
         startSession(res.data);
         setSuccessMessage("Email verified! Logging you in...");
         setTimeout(() => {
-          window.location.href = "/cards";
+          window.location.href = "/dogs";
         }, 1000);
       }
     } catch (error: unknown) {

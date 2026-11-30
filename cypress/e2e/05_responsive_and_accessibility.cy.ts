@@ -26,7 +26,7 @@ describe("05 - Responsive Layout & Accessibility Testing", () => {
       it(`should render cards dashboard cleanly on ${preset}`, () => {
         cy.viewport(preset);
         cy.setSession();
-        cy.visit("/cards");
+        cy.visit("/dogs");
 
         cy.get("#loggedInDiv").should("be.visible");
         cy.get("#cardUIDiv").should("be.visible");
@@ -58,7 +58,7 @@ describe("05 - Responsive Layout & Accessibility Testing", () => {
         .should("have.attr", "aria-live", "polite");
 
       cy.setSession();
-      cy.visit("/cards");
+      cy.visit("/dogs");
 
       cy.get("#cardSearchResult").should("have.attr", "aria-live", "polite");
       cy.get("#cardAddResult").should("have.attr", "aria-live", "polite");
@@ -78,7 +78,7 @@ describe("05 - Responsive Layout & Accessibility Testing", () => {
       cy.get("#loginPassword").type("ucf123!{enter}");
 
       cy.wait("@enterLogin");
-      cy.url().should("include", "/cards");
+      cy.url().should("include", "/dogs");
     });
   });
 });

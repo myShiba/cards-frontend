@@ -21,7 +21,7 @@ describe("06 - Network Edge Cases, Error Handling & Loading States", () => {
   it("should show error alert on network failure / disconnection during search", () => {
     cy.intercept("GET", "**/api/users/*/dogs", { statusCode: 200, body: [] }).as("loadCards");
     cy.setSession();
-    cy.visit("/cards");
+    cy.visit("/dogs");
     cy.wait("@loadCards");
 
     cy.intercept("GET", "**/api/users/*/dogs?search=*", {
@@ -58,13 +58,13 @@ describe("06 - Network Edge Cases, Error Handling & Loading States", () => {
     cy.get("#loginButton .spinner-border").should("be.visible");
 
     cy.wait("@slowLogin");
-    cy.url().should("include", "/cards");
+    cy.url().should("include", "/dogs");
   });
 
   it("should display loading spinner during card search request", () => {
     cy.intercept("GET", "**/api/users/*/dogs", { statusCode: 200, body: [] }).as("loadCards");
     cy.setSession();
-    cy.visit("/cards");
+    cy.visit("/dogs");
     cy.wait("@loadCards");
 
     cy.intercept("GET", "**/api/users/*/dogs?search=*", {

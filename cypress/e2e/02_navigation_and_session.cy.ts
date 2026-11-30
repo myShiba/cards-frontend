@@ -12,7 +12,7 @@ describe("02 - Navigation, Routing & Session Management", () => {
       lastName: "Aedo",
     });
 
-    cy.visit("/cards");
+    cy.visit("/dogs");
 
     cy.get("#loggedInDiv").should("be.visible");
     cy.get("#userName")
@@ -22,8 +22,8 @@ describe("02 - Navigation, Routing & Session Management", () => {
     cy.get("#cardUIDiv h1").should("contain.text", "Welcome John Aedo");
   });
 
-  it("should redirect to the login page when visiting /cards without a session", () => {
-    cy.visit("/cards");
+  it("should redirect to the login page when visiting /dogs without a session", () => {
+    cy.visit("/dogs");
 
     cy.url().should("eq", `${Cypress.config().baseUrl}/`);
     cy.get("#loginDiv").should("be.visible");
@@ -36,20 +36,20 @@ describe("02 - Navigation, Routing & Session Management", () => {
       lastName: "Aedo",
     });
 
-    cy.visit("/cards");
+    cy.visit("/dogs");
     cy.get("#userName").should("contain.text", "Logged In As John Aedo");
 
     cy.reload();
 
     cy.get("#userName").should("contain.text", "Logged In As John Aedo");
-    cy.url().should("include", "/cards");
+    cy.url().should("include", "/dogs");
   });
 
   it("should send the saved token with API requests", () => {
     cy.intercept("GET", "**/api/users/*/dogs*", { statusCode: 200, body: [] }).as("loadCards");
 
     cy.setSession({ token: "abc123", id: "60c72b2f9b1d8b2bad000001" });
-    cy.visit("/cards");
+    cy.visit("/dogs");
 
     cy.wait("@loadCards").then((interception) => {
       expect(interception.request.headers.authorization).to.eq("Bearer abc123");
@@ -64,7 +64,7 @@ describe("02 - Navigation, Routing & Session Management", () => {
     }).as("expired");
 
     cy.setSession();
-    cy.visit("/cards");
+    cy.visit("/dogs");
     cy.wait("@expired");
 
     cy.url().should("eq", `${Cypress.config().baseUrl}/`);
@@ -80,7 +80,7 @@ describe("02 - Navigation, Routing & Session Management", () => {
       lastName: "Aedo",
     });
 
-    cy.visit("/cards");
+    cy.visit("/dogs");
     cy.get("#logoutButton").should("be.visible").click();
 
     cy.url().should("eq", `${Cypress.config().baseUrl}/`);

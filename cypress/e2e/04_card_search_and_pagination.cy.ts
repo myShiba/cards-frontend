@@ -13,7 +13,7 @@ describe("04 - Card Search, Filtering & Pagination", () => {
       firstName: "John",
       lastName: "Aedo",
     });
-    cy.visit("/cards");
+    cy.visit("/dogs");
     cy.wait("@loadCards");
   });
 

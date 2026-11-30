@@ -11,7 +11,7 @@ describe("03 - Card Creation & Management", () => {
       }).as("loadCards");
     });
     cy.setSession({ id: USER_ID, firstName: "John", lastName: "Aedo", role: "shelter" });
-    cy.visit("/cards");
+    cy.visit("/dogs");
     cy.wait("@loadCards");
   });
 
@@ -152,7 +152,7 @@ describe("03 - Card Creation & Management", () => {
   it("should not let adopter accounts manage dog listings", () => {
     cy.clearSession();
     cy.setSession({ id: USER_ID, role: "user" });
-    cy.visit("/cards");
+    cy.visit("/dogs");
     cy.wait("@loadCards");
 
     cy.contains("h2", "Shelter accounts only").should("be.visible");
