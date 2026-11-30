@@ -34,6 +34,7 @@ interface CardListProps {
   onDelete?: (id: string) => void;
   onEdit?: (card: CardData) => void;
   onContactShelter?: (card: CardData) => void;
+  onRequestPurchase?: (card: CardData) => void;
   onToggleFavorite?: (card: CardData) => void;
   updatingFavoriteIds?: string[];
   serverPagination?: ServerPagination;
@@ -45,6 +46,7 @@ function CardList({
   onDelete,
   onEdit,
   onContactShelter,
+  onRequestPurchase,
   onToggleFavorite,
   updatingFavoriteIds = [],
   serverPagination,
@@ -294,6 +296,15 @@ function CardList({
                         onClick={() => onContactShelter(item)}
                       >
                         Contact shelter
+                      </button>
+                    )}
+                    {onRequestPurchase && item.status === "available" && (
+                      <button
+                        type="button"
+                        className="btn btn-success btn-sm mt-3 ms-2"
+                        onClick={() => onRequestPurchase(item)}
+                      >
+                        Request to purchase
                       </button>
                     )}
                   </div>

@@ -34,9 +34,14 @@ const emptyFilters: Filters = {
 interface DogBrowserProps {
   favoritesOnly?: boolean;
   onInquiryCreated: (inquiryId: string) => void;
+  onPurchaseRequestCreated: (requestId: string) => void;
 }
 
-function DogBrowser({ favoritesOnly = false, onInquiryCreated }: DogBrowserProps) {
+function DogBrowser({
+  favoritesOnly = false,
+  onInquiryCreated,
+  onPurchaseRequestCreated,
+}: DogBrowserProps) {
   const [draftFilters, setDraftFilters] = useState(emptyFilters);
   const [filters, setFilters] = useState(emptyFilters);
   const [dogs, setDogs] = useState<CardData[]>([]);
@@ -50,6 +55,9 @@ function DogBrowser({ favoritesOnly = false, onInquiryCreated }: DogBrowserProps
   const [inquiryMessage, setInquiryMessage] = useState("");
   const [inquiryError, setInquiryError] = useState("");
   const [isSubmittingInquiry, setIsSubmittingInquiry] = useState(false);
+  const [dogToRequest, setDogToRequest] = useState<CardData | null>(null);
+  const [purchaseRequestError, setPurchaseRequestError] = useState("");
+  const [isSubmittingPurchaseRequest, setIsSubmittingPurchaseRequest] = useState(false);
   const canContactShelter = getSession()?.role === "user";
 
   useEffect(() => {
@@ -186,6 +194,30 @@ function DogBrowser({ favoritesOnly = false, onInquiryCreated }: DogBrowserProps
     }
   }
 
+  async function submitPurchaseRequest(): Promise<void> {
+    if (!dogToRequest?._id) return;
+    setIsSubmittingPurchaseRequest(true);
+    setPurchaseRequestError("");
+    try {
+      const response = await apiFetch<{ requestId: string }>(
+        `api/dogs/${dogToRequest._id}/purchase-requests`,
+        { method: "POST", body: {} },
+      );
+      if (!response.ok) {
+        setPurchaseRequestError(response.error ?? "Could not send your purchase request.");
+        return;
+      }
+      setDogToRequest(null);
+      onPurchaseRequestCreated(response.data.requestId);
+    } catch (requestError: unknown) {
+      setPurchaseRequestError(
+        requestError instanceof Error ? requestError.message : String(requestError),
+      );
+    } finally {
+      setIsSubmittingPurchaseRequest(false);
+    }
+  }
+
   return (
     <>
     <section aria-labelledby="dogBrowserTitle">
@@ -297,6 +329,7 @@ function DogBrowser({ favoritesOnly = false, onInquiryCreated }: DogBrowserProps
           cards={dogs}
           onToggleFavorite={toggleFavorite}
           onContactShelter={canContactShelter ? setDogToContact : undefined}
+          onRequestPurchase={canContactShelter ? setDogToRequest : undefined}
           updatingFavoriteIds={updatingFavoriteIds}
           serverPagination={{ page, limit: PAGE_SIZE, total, pages, onPageChange: changePage }}
         />
@@ -356,6 +389,59 @@ function DogBrowser({ favoritesOnly = false, onInquiryCreated }: DogBrowserProps
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      </div>
+    )}
+    {dogToRequest && (
+      <div className="modal d-block" role="dialog" aria-modal="true" aria-labelledby="purchaseRequestTitle">
+        <div className="modal-dialog modal-dialog-centered">
+          <div className="modal-content">
+            <div className="modal-header">
+              <h2 className="modal-title fs-5" id="purchaseRequestTitle">
+                Request {dogToRequest.name ?? "this dog"}
+              </h2>
+              <button
+                type="button"
+                className="btn-close"
+                aria-label="Close"
+                onClick={() => {
+                  setDogToRequest(null);
+                  setPurchaseRequestError("");
+                }}
+                disabled={isSubmittingPurchaseRequest}
+              />
+            </div>
+            <div className="modal-body">
+              <p>
+                Send a purchase request to {dogToRequest.shelterName || "the shelter"}?
+                The shelter will review it and can accept or decline. No payment is taken here.
+              </p>
+              {dogToRequest.price !== undefined && (
+                <p className="fw-semibold mb-0">Listed adoption fee: ${dogToRequest.price.toFixed(2)}</p>
+              )}
+              {purchaseRequestError && (
+                <p className="text-danger mt-2 mb-0" role="alert">{purchaseRequestError}</p>
+              )}
+            </div>
+            <div className="modal-footer">
+              <button
+                type="button"
+                className="btn btn-outline-secondary"
+                onClick={() => setDogToRequest(null)}
+                disabled={isSubmittingPurchaseRequest}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="btn btn-success"
+                onClick={() => void submitPurchaseRequest()}
+                disabled={isSubmittingPurchaseRequest}
+              >
+                {isSubmittingPurchaseRequest ? "Sending..." : "Send purchase request"}
+              </button>
+            </div>
           </div>
         </div>
       </div>

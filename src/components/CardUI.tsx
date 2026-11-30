@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { io } from "socket.io-client";
 import { apiFetch } from "../utils/api";
 import { buildPath } from "../utils/buildPath";
 import { getSession, getSessionName } from "../utils/session";
 import CardList, { type CardData } from "./CardList";
 import DogBrowser from "./DogBrowser";
 import InquiryCenter from "./InquiryCenter";
+import PurchaseRequestCenter from "./PurchaseRequestCenter";
 
 type Feedback = { text: string; isError: boolean } | null;
 
@@ -31,10 +33,15 @@ function CardUI() {
   // the page is still on screen, and later renders must not depend on it.
   const [session] = useState(() => getSession()!);
   const canManageListings = session.role === "shelter";
-  const [activeView, setActiveView] = useState<"browse" | "saved" | "manage" | "inquiries">(
+  const [activeView, setActiveView] = useState<
+    "browse" | "saved" | "manage" | "inquiries" | "purchase-requests"
+  >(
     canManageListings ? "manage" : "browse",
   );
   const [selectedInquiryId, setSelectedInquiryId] = useState<string | null>(null);
+  const [selectedPurchaseRequestId, setSelectedPurchaseRequestId] = useState<string | null>(null);
+  const [purchaseRequestsVersion, setPurchaseRequestsVersion] = useState(0);
+  const [purchaseRequestNotice, setPurchaseRequestNotice] = useState("");
   const cardsRoute = `api/users/${session.id}/dogs`;
 
   const [cards, setCards] = useState<CardData[]>([]);
@@ -58,6 +65,36 @@ function CardUI() {
   const photoInputRef = useRef<HTMLInputElement>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [formFeedback, setFormFeedback] = useState<Feedback>(null);
+
+  useEffect(() => {
+    const socket = io(buildPath(""), { auth: { token: session.token } });
+    const onPurchaseRequestCreated = (payload: { dogName?: string }) => {
+      setPurchaseRequestsVersion((version) => version + 1);
+      if (canManageListings) {
+        setPurchaseRequestNotice(`New purchase request received for ${payload.dogName ?? "a dog"}.`);
+      }
+    };
+    const onPurchaseRequestUpdated = (payload: { dogName?: string; status?: string }) => {
+      setPurchaseRequestsVersion((version) => version + 1);
+      if (canManageListings && payload.status === "pending") {
+        setPurchaseRequestNotice(
+          `A purchase request for ${payload.dogName ?? "a dog"} is waiting for your decision.`,
+        );
+      } else if (!canManageListings && payload.status) {
+        setPurchaseRequestNotice(
+          `Your request for ${payload.dogName ?? "a dog"} was ${payload.status}.`,
+        );
+      }
+    };
+
+    socket.on("purchase-request:created", onPurchaseRequestCreated);
+    socket.on("purchase-request:updated", onPurchaseRequestUpdated);
+    return () => {
+      socket.off("purchase-request:created", onPurchaseRequestCreated);
+      socket.off("purchase-request:updated", onPurchaseRequestUpdated);
+      socket.disconnect();
+    };
+  }, [canManageListings, session.token]);
 
   // Puts a fetchCards() result on the page
   function showCards(result: CardsResult): void {
@@ -253,6 +290,8 @@ function CardUI() {
                 ? "Manage your adoption listings."
                 : activeView === "inquiries"
                   ? "Talk with adopters and shelters about available dogs."
+                  : activeView === "purchase-requests"
+                    ? "Review and manage dog purchase requests."
                   : "Find and save dogs from shelters."}
             </p>
           </div>
@@ -283,6 +322,17 @@ function CardUI() {
           >
             {canManageListings ? "Adoption Inquiries" : "My Inquiries"}
           </button>
+          <button
+            type="button"
+            className={`nav-link fw-semibold rounded-2 ${activeView === "purchase-requests" ? "active" : ""}`}
+            aria-pressed={activeView === "purchase-requests"}
+            onClick={() => {
+              setPurchaseRequestNotice("");
+              setActiveView("purchase-requests");
+            }}
+          >
+            {canManageListings ? "Purchase Requests" : "My Requests"}
+          </button>
           {canManageListings && (
             <button
               type="button"
@@ -295,6 +345,22 @@ function CardUI() {
           )}
         </div>
 
+        {purchaseRequestNotice && (
+          <div className="alert alert-info d-flex flex-wrap justify-content-between align-items-center gap-2" role="status">
+            <span>{purchaseRequestNotice}</span>
+            <button
+              type="button"
+              className="btn btn-sm btn-outline-primary"
+              onClick={() => {
+                setPurchaseRequestNotice("");
+                setActiveView("purchase-requests");
+              }}
+            >
+              Review requests
+            </button>
+          </div>
+        )}
+
         {activeView === "browse" || activeView === "saved" ? (
           <DogBrowser
             favoritesOnly={activeView === "saved"}
@@ -302,9 +368,18 @@ function CardUI() {
               setSelectedInquiryId(inquiryId);
               setActiveView("inquiries");
             }}
+            onPurchaseRequestCreated={(requestId) => {
+              setSelectedPurchaseRequestId(requestId);
+              setActiveView("purchase-requests");
+            }}
           />
         ) : activeView === "inquiries" ? (
           <InquiryCenter initialInquiryId={selectedInquiryId} />
+        ) : activeView === "purchase-requests" ? (
+          <PurchaseRequestCenter
+            initialRequestId={selectedPurchaseRequestId}
+            refreshVersion={purchaseRequestsVersion}
+          />
         ) : (
         <div className="row g-4">
           {/* Search and results */}
