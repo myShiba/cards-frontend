@@ -59,6 +59,18 @@ describe("07 - Dog Discovery & Saved Dogs", () => {
     });
   });
 
+  it("opens a dog photo larger and closes the viewer with Escape", () => {
+    cy.get('button[aria-label="View Poppy photo larger"]').click();
+    cy.get('[role="dialog"][aria-label="Larger dog photo"]')
+      .should("be.visible")
+      .find("img")
+      .should("have.attr", "src")
+      .and("include", "/uploads/poppy.png");
+
+    cy.get("body").type("{esc}");
+    cy.get('[role="dialog"][aria-label="Larger dog photo"]').should("not.exist");
+  });
+
   it("saves a dog and shows it in the Saved Dogs view", () => {
     cy.intercept("GET", "**/api/dogs*", (request) => {
       if (request.query.favoritesOnly === "true") request.alias = "savedCatalog";

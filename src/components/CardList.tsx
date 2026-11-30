@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { buildPath } from "../utils/buildPath";
 
 export interface CardData {
@@ -49,6 +49,7 @@ function CardList({
   updatingFavoriteIds = [],
   serverPagination,
 }: CardListProps) {
+  const [selectedPhoto, setSelectedPhoto] = useState<{ src: string; alt: string } | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(initialItemsPerPage);
   const [prevCards, setPrevCards] = useState(cards);
@@ -58,6 +59,16 @@ function CardList({
     setPrevCards(cards);
     setCurrentPage(1);
   }
+
+  useEffect(() => {
+    if (!selectedPhoto) return;
+
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setSelectedPhoto(null);
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [selectedPhoto]);
 
   if (!cards || cards.length === 0) {
     return null;
@@ -122,30 +133,51 @@ function CardList({
       <div className="row row-cols-1 row-cols-sm-2 g-3 mb-3">
         {currentCards.map((item, index) => {
           const title = item.name || "Unnamed Dog";
+          const photos = item.photos ?? [];
           return (
             <div key={item._id || `${startIndex + index}`} className="col">
               <div className="card h-100 border shadow-sm rounded-3">
-                {item.photos?.length ? (
+                {photos.length > 0 ? (
                   <div className="card-img-top">
-                    <img
-                      src={buildPath(`/uploads/${item.photos[0]}`)}
-                      className="w-100"
-                      alt={title}
-                      loading="lazy"
-                      style={{ aspectRatio: "16 / 10", objectFit: "cover" }}
-                    />
-                    {item.photos.length > 1 && (
+                    <button
+                      type="button"
+                      className="d-block w-100 border-0 bg-transparent p-0"
+                      aria-label={`View ${title} photo larger`}
+                      onClick={() => setSelectedPhoto({
+                        src: buildPath(`/uploads/${photos[0]}`),
+                        alt: title,
+                      })}
+                    >
+                      <img
+                        src={buildPath(`/uploads/${photos[0]}`)}
+                        className="w-100"
+                        alt={title}
+                        loading="lazy"
+                        style={{ aspectRatio: "16 / 10", objectFit: "cover" }}
+                      />
+                    </button>
+                    {photos.length > 1 && (
                       <div className="d-flex gap-1 p-1 overflow-auto">
-                        {item.photos.slice(1).map((photo, photoIndex) => (
-                          <img
+                        {photos.slice(1).map((photo, photoIndex) => (
+                          <button
                             key={photo}
-                            src={buildPath(`/uploads/${photo}`)}
-                            alt={`${title}, photo ${photoIndex + 2}`}
-                            loading="lazy"
-                            width="64"
-                            height="48"
-                            className="rounded object-fit-cover"
-                          />
+                            type="button"
+                            className="border-0 bg-transparent p-0 flex-shrink-0"
+                            aria-label={`View ${title}, photo ${photoIndex + 2} larger`}
+                            onClick={() => setSelectedPhoto({
+                              src: buildPath(`/uploads/${photo}`),
+                              alt: `${title}, photo ${photoIndex + 2}`,
+                            })}
+                          >
+                            <img
+                              src={buildPath(`/uploads/${photo}`)}
+                              alt={`${title}, photo ${photoIndex + 2}`}
+                              loading="lazy"
+                              width="64"
+                              height="48"
+                              className="rounded object-fit-cover"
+                            />
+                          </button>
                         ))}
                       </div>
                     )}
@@ -322,6 +354,31 @@ function CardList({
             </li>
           </ul>
         </nav>
+      )}
+      {selectedPhoto && (
+        <div
+          className="position-fixed top-0 start-0 w-100 h-100 d-flex align-items-center justify-content-center p-3"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Larger dog photo"
+          onClick={() => setSelectedPhoto(null)}
+          style={{ zIndex: 1080, backgroundColor: "rgba(0, 0, 0, 0.85)" }}
+        >
+          <button
+            type="button"
+            className="btn btn-light position-absolute top-0 end-0 m-3"
+            aria-label="Close larger photo"
+            onClick={() => setSelectedPhoto(null)}
+          >
+            <i className="bi bi-x-lg" aria-hidden="true"></i>
+          </button>
+          <img
+            src={selectedPhoto.src}
+            alt={selectedPhoto.alt}
+            onClick={(event) => event.stopPropagation()}
+            style={{ maxWidth: "95vw", maxHeight: "90vh", objectFit: "contain" }}
+          />
+        </div>
       )}
     </div>
   );
