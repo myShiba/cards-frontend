@@ -33,6 +33,7 @@ interface CardListProps {
   initialItemsPerPage?: number;
   onDelete?: (id: string) => void;
   onEdit?: (card: CardData) => void;
+  onContactShelter?: (card: CardData) => void;
   onToggleFavorite?: (card: CardData) => void;
   updatingFavoriteIds?: string[];
   serverPagination?: ServerPagination;
@@ -43,6 +44,7 @@ function CardList({
   initialItemsPerPage = 4,
   onDelete,
   onEdit,
+  onContactShelter,
   onToggleFavorite,
   updatingFavoriteIds = [],
   serverPagination,
@@ -252,6 +254,15 @@ function CardList({
 
                     {item.description && (
                       <p className="mt-2 mb-0 text-body-secondary">{item.description}</p>
+                    )}
+                    {onContactShelter && item.status === "available" && (
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-sm mt-3"
+                        onClick={() => onContactShelter(item)}
+                      >
+                        Contact shelter
+                      </button>
                     )}
                   </div>
                 </div>

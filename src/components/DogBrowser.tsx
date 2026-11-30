@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { apiFetch } from "../utils/api";
+import { getSession } from "../utils/session";
 import CardList, { type CardData } from "./CardList";
 
 const PAGE_SIZE = 12;
@@ -30,7 +31,12 @@ const emptyFilters: Filters = {
   maxAge: "",
 };
 
-function DogBrowser({ favoritesOnly = false }: { favoritesOnly?: boolean }) {
+interface DogBrowserProps {
+  favoritesOnly?: boolean;
+  onInquiryCreated: (inquiryId: string) => void;
+}
+
+function DogBrowser({ favoritesOnly = false, onInquiryCreated }: DogBrowserProps) {
   const [draftFilters, setDraftFilters] = useState(emptyFilters);
   const [filters, setFilters] = useState(emptyFilters);
   const [dogs, setDogs] = useState<CardData[]>([]);
@@ -40,6 +46,11 @@ function DogBrowser({ favoritesOnly = false }: { favoritesOnly?: boolean }) {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
   const [updatingFavoriteIds, setUpdatingFavoriteIds] = useState<string[]>([]);
+  const [dogToContact, setDogToContact] = useState<CardData | null>(null);
+  const [inquiryMessage, setInquiryMessage] = useState("");
+  const [inquiryError, setInquiryError] = useState("");
+  const [isSubmittingInquiry, setIsSubmittingInquiry] = useState(false);
+  const canContactShelter = getSession()?.role === "user";
 
   useEffect(() => {
     let isCurrentRequest = true;
@@ -142,7 +153,41 @@ function DogBrowser({ favoritesOnly = false }: { favoritesOnly?: boolean }) {
     setDraftFilters((current) => ({ ...current, [key]: value }));
   };
 
+  async function submitInquiry(event: FormEvent<HTMLFormElement>): Promise<void> {
+    event.preventDefault();
+    const message = inquiryMessage.trim();
+    if (!dogToContact?._id || !message || message.length > 2000) {
+      setInquiryError("Enter a message of 1 to 2000 characters.");
+      return;
+    }
+
+    setIsSubmittingInquiry(true);
+    setInquiryError("");
+    try {
+      const response = await apiFetch<{ inquiryId: string }>(
+        `api/dogs/${dogToContact._id}/inquiries`,
+        { method: "POST", body: { message } },
+      );
+      if (!response.ok) {
+        setInquiryError(response.error ?? "Could not send your inquiry.");
+        return;
+      }
+      setDogToContact(null);
+      setInquiryMessage("");
+      onInquiryCreated(response.data.inquiryId);
+    } catch (requestError: unknown) {
+      setInquiryError(
+        requestError instanceof Error
+          ? requestError.message
+          : String(requestError),
+      );
+    } finally {
+      setIsSubmittingInquiry(false);
+    }
+  }
+
   return (
+    <>
     <section aria-labelledby="dogBrowserTitle">
       <h2 id="dogBrowserTitle" className="h4 fw-bold mb-3">
         {favoritesOnly ? "Saved Dogs" : "Browse Available Dogs"}
@@ -251,6 +296,7 @@ function DogBrowser({ favoritesOnly = false }: { favoritesOnly?: boolean }) {
         <CardList
           cards={dogs}
           onToggleFavorite={toggleFavorite}
+          onContactShelter={canContactShelter ? setDogToContact : undefined}
           updatingFavoriteIds={updatingFavoriteIds}
           serverPagination={{ page, limit: PAGE_SIZE, total, pages, onPageChange: changePage }}
         />
@@ -262,6 +308,59 @@ function DogBrowser({ favoritesOnly = false }: { favoritesOnly?: boolean }) {
         )
       )}
     </section>
+    {dogToContact && (
+      <div className="modal d-block" role="dialog" aria-modal="true" aria-labelledby="inquiryModalTitle">
+        <div className="modal-dialog modal-dialog-centered">
+          <div className="modal-content">
+            <form onSubmit={submitInquiry}>
+              <div className="modal-header">
+                <h2 className="modal-title fs-5" id="inquiryModalTitle">
+                  Ask about {dogToContact.name ?? "this dog"}
+                </h2>
+                <button
+                  type="button"
+                  className="btn-close"
+                  aria-label="Close"
+                  onClick={() => {
+                    setDogToContact(null);
+                    setInquiryError("");
+                  }}
+                  disabled={isSubmittingInquiry}
+                />
+              </div>
+              <div className="modal-body">
+                <label htmlFor="inquiryMessage" className="form-label">Your message</label>
+                <textarea
+                  id="inquiryMessage"
+                  className="form-control"
+                  rows={5}
+                  maxLength={2000}
+                  value={inquiryMessage}
+                  onChange={(event) => setInquiryMessage(event.target.value)}
+                  required
+                />
+                <div className="form-text">{inquiryMessage.length}/2000 characters</div>
+                {inquiryError && <p className="text-danger mt-2 mb-0" role="alert">{inquiryError}</p>}
+              </div>
+              <div className="modal-footer">
+                <button
+                  type="button"
+                  className="btn btn-outline-secondary"
+                  onClick={() => setDogToContact(null)}
+                  disabled={isSubmittingInquiry}
+                >
+                  Cancel
+                </button>
+                <button type="submit" className="btn btn-primary" disabled={isSubmittingInquiry}>
+                  {isSubmittingInquiry ? "Sending..." : "Send inquiry"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </div>
+    )}
+    </>
   );
 }
 

@@ -4,6 +4,7 @@ import { buildPath } from "../utils/buildPath";
 import { getSession, getSessionName } from "../utils/session";
 import CardList, { type CardData } from "./CardList";
 import DogBrowser from "./DogBrowser";
+import InquiryCenter from "./InquiryCenter";
 
 type Feedback = { text: string; isError: boolean } | null;
 
@@ -30,9 +31,10 @@ function CardUI() {
   // the page is still on screen, and later renders must not depend on it.
   const [session] = useState(() => getSession()!);
   const canManageListings = session.role === "shelter";
-  const [activeView, setActiveView] = useState<"browse" | "saved" | "manage">(
+  const [activeView, setActiveView] = useState<"browse" | "saved" | "manage" | "inquiries">(
     canManageListings ? "manage" : "browse",
   );
+  const [selectedInquiryId, setSelectedInquiryId] = useState<string | null>(null);
   const cardsRoute = `api/users/${session.id}/dogs`;
 
   const [cards, setCards] = useState<CardData[]>([]);
@@ -247,7 +249,11 @@ function CardUI() {
           <div className="ms-2">
             <h1 className="h3 fw-bold text-body-emphasis mb-1">Welcome {getSessionName(session)}</h1>
             <p className="text-secondary small mb-0">
-              {activeView === "manage" ? "Manage your adoption listings." : "Find and save dogs from shelters."}
+              {activeView === "manage"
+                ? "Manage your adoption listings."
+                : activeView === "inquiries"
+                  ? "Talk with adopters and shelters about available dogs."
+                  : "Find and save dogs from shelters."}
             </p>
           </div>
         </div>
@@ -269,6 +275,14 @@ function CardUI() {
           >
             Saved Dogs
           </button>
+          <button
+            type="button"
+            className={`nav-link fw-semibold rounded-2 ${activeView === "inquiries" ? "active" : ""}`}
+            aria-pressed={activeView === "inquiries"}
+            onClick={() => setActiveView("inquiries")}
+          >
+            {canManageListings ? "Adoption Inquiries" : "My Inquiries"}
+          </button>
           {canManageListings && (
             <button
               type="button"
@@ -282,7 +296,15 @@ function CardUI() {
         </div>
 
         {activeView === "browse" || activeView === "saved" ? (
-          <DogBrowser favoritesOnly={activeView === "saved"} />
+          <DogBrowser
+            favoritesOnly={activeView === "saved"}
+            onInquiryCreated={(inquiryId) => {
+              setSelectedInquiryId(inquiryId);
+              setActiveView("inquiries");
+            }}
+          />
+        ) : activeView === "inquiries" ? (
+          <InquiryCenter initialInquiryId={selectedInquiryId} />
         ) : (
         <div className="row g-4">
           {/* Search and results */}
