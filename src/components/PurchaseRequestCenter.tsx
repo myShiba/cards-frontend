@@ -20,7 +20,7 @@ interface PurchaseRequest {
   } | null;
   adopterId: Participant;
   shelterId: Participant;
-  status: "pending" | "accepted" | "declined";
+  status: "pending" | "accepted" | "declined" | "completed";
   createdAt: string;
 }
 
@@ -37,6 +37,7 @@ function PurchaseRequestCenter({
   const [requests, setRequests] = useState<PurchaseRequest[]>([]);
   const [selectedRequestId, setSelectedRequestId] = useState<string | null>(initialRequestId);
   const [requestToAccept, setRequestToAccept] = useState<PurchaseRequest | null>(null);
+  const [requestToComplete, setRequestToComplete] = useState<PurchaseRequest | null>(null);
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(true);
   const [isUpdating, setIsUpdating] = useState(false);
@@ -74,11 +75,14 @@ function PurchaseRequestCenter({
 
   const selectedRequest = requests.find((item) => item._id === selectedRequestId) ?? null;
 
-  async function updateRequest(request: PurchaseRequest, status: "accepted" | "declined"): Promise<void> {
+  async function updateRequest(
+    request: PurchaseRequest,
+    status: "accepted" | "declined" | "completed",
+  ): Promise<void> {
     setIsUpdating(true);
     setError("");
     try {
-      const response = await apiFetch<{ status: "accepted" | "declined"; dogStatus: string }>(
+      const response = await apiFetch<{ status: PurchaseRequest["status"]; dogStatus: string }>(
         `api/purchase-requests/${request._id}/status`,
         { method: "PATCH", body: { status } },
       );
@@ -100,6 +104,7 @@ function PurchaseRequestCenter({
         ),
       );
       setRequestToAccept(null);
+      setRequestToComplete(null);
     } catch (requestError: unknown) {
       setError(requestError instanceof Error ? requestError.message : String(requestError));
     } finally {
@@ -185,14 +190,32 @@ function PurchaseRequestCenter({
                     </div>
                   )}
                   {selectedRequest.status === "accepted" && (
-                    <p className="alert alert-success mb-0">
-                      {isShelter
-                        ? "You accepted this request. The dog is reserved as pending; update the listing to adopted once the handoff is complete."
-                        : "The shelter accepted your request. Please contact them to arrange next steps."}
-                    </p>
+                    <div className="alert alert-success mb-0">
+                      <p className="mb-2">
+                        {isShelter
+                          ? "You accepted this request. The dog is reserved as pending."
+                          : "The shelter accepted your request. Please contact them to arrange next steps."}
+                      </p>
+                      {isShelter && (
+                        <button
+                          type="button"
+                          className="btn btn-success"
+                          onClick={() => setRequestToComplete(selectedRequest)}
+                        >
+                          Mark adoption complete
+                        </button>
+                      )}
+                    </div>
                   )}
                   {selectedRequest.status === "declined" && (
                     <p className="alert alert-secondary mb-0">This purchase request was declined.</p>
+                  )}
+                  {selectedRequest.status === "completed" && (
+                    <p className="alert alert-success mb-0">
+                      {isShelter
+                        ? "Adoption complete. The dog is marked as adopted."
+                        : "The shelter marked this adoption as complete."}
+                    </p>
                   )}
                 </div>
               </article>
@@ -234,6 +257,46 @@ function PurchaseRequestCenter({
                   onClick={() => void updateRequest(requestToAccept, "accepted")}
                 >
                   {isUpdating ? "Accepting..." : "Confirm acceptance"}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+      {requestToComplete && (
+        <div className="modal d-block" role="dialog" aria-modal="true" aria-labelledby="completeAdoptionTitle">
+          <div className="modal-dialog modal-dialog-centered">
+            <div className="modal-content">
+              <div className="modal-header">
+                <h3 className="modal-title fs-5" id="completeAdoptionTitle">Complete this adoption?</h3>
+                <button
+                  type="button"
+                  className="btn-close"
+                  aria-label="Close"
+                  onClick={() => setRequestToComplete(null)}
+                  disabled={isUpdating}
+                />
+              </div>
+              <div className="modal-body">
+                Mark {requestToComplete.dogId?.name ?? "this dog"} as adopted and complete this request?
+                This removes the dog from available listings.
+              </div>
+              <div className="modal-footer">
+                <button
+                  type="button"
+                  className="btn btn-outline-secondary"
+                  onClick={() => setRequestToComplete(null)}
+                  disabled={isUpdating}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-success"
+                  disabled={isUpdating}
+                  onClick={() => void updateRequest(requestToComplete, "completed")}
+                >
+                  {isUpdating ? "Completing..." : "Confirm completion"}
                 </button>
               </div>
             </div>

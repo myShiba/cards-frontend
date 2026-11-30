@@ -60,16 +60,23 @@ describe("09 - Purchase Requests", () => {
     cy.contains("Listed adoption fee: $250.00").should("be.visible");
   });
 
-  it("prompts shelters to accept and reserves an accepted dog", () => {
+  it("lets shelters accept a request and mark the adoption complete", () => {
     cy.clearLocalStorage();
     cy.setSession({ id: "60c72b2f9b1d8b2bad000002", role: "shelter" });
     cy.intercept("GET", "**/api/purchase-requests", {
       statusCode: 200,
       body: [PURCHASE_REQUEST],
     }).as("listPurchaseRequests");
-    cy.intercept("PATCH", `**/api/purchase-requests/${PURCHASE_REQUEST._id}/status`, {
-      statusCode: 200,
-      body: { requestId: PURCHASE_REQUEST._id, status: "accepted", dogStatus: "pending" },
+    cy.intercept("PATCH", `**/api/purchase-requests/${PURCHASE_REQUEST._id}/status`, (request) => {
+      const completed = request.body.status === "completed";
+      request.reply({
+        statusCode: 200,
+        body: {
+          requestId: PURCHASE_REQUEST._id,
+          status: completed ? "completed" : "accepted",
+          dogStatus: completed ? "adopted" : "pending",
+        },
+      });
     }).as("acceptPurchaseRequest");
 
     cy.visit("/dogs");
@@ -81,5 +88,10 @@ describe("09 - Purchase Requests", () => {
     cy.contains("button", "Confirm acceptance").click();
     cy.wait("@acceptPurchaseRequest").its("request.body").should("deep.equal", { status: "accepted" });
     cy.contains("The dog is reserved as pending").should("be.visible");
+    cy.contains("button", "Mark adoption complete").click();
+    cy.contains("h3", "Complete this adoption?").should("be.visible");
+    cy.contains("button", "Confirm completion").click();
+    cy.wait("@acceptPurchaseRequest").its("request.body").should("deep.equal", { status: "completed" });
+    cy.contains("Adoption complete. The dog is marked as adopted.").should("be.visible");
   });
 });
