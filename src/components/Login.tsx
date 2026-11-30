@@ -156,39 +156,26 @@ function Login() {
   }
 
   return (
-    <main className="container d-flex justify-content-center align-items-center my-4">
+    <main className="auth-panel">
       <div
         id="loginDiv"
-        className="card shadow-lg border-0 rounded-4 p-4 p-md-5 w-100"
-        style={{ maxWidth: "480px" }}
+        className="card p-4 p-md-5 w-100"
       >
-        <div className="text-center mb-4">
-          <div
-            className="bg-primary-subtle text-primary rounded-circle d-inline-flex align-items-center justify-content-center mb-3"
-            style={{ width: "64px", height: "64px" }}
-          >
-            <i
-              className={`bi ${isRegisterMode ? "bi-person-plus-fill" : "bi-shield-lock-fill"} fs-2`}
-              aria-hidden="true"
-            ></i>
-          </div>
-          <h2 className="h4 fw-bold text-body-emphasis mb-2">
+        <div className="mb-4">
+          <h2 className="h3 mb-1">
             {isVerificationMode
               ? "Verify your email"
               : isRegisterMode
                 ? "Join MyShiba"
                 : "Account Login"}
           </h2>
-          <span
-            id="inner-title"
-            className="badge bg-primary-subtle text-primary-emphasis fw-semibold px-3 py-2"
-          >
+          <p id="inner-title" className="text-secondary mb-0">
             {isVerificationMode
-              ? "EMAIL VERIFICATION"
+              ? "Email verification"
               : isRegisterMode
-                ? "SHELTER OR ADOPTER REGISTRATION"
-                : "WELCOME TO MYSHIBA"}
-          </span>
+                ? "Shelter or adopter registration"
+                : "Welcome to MyShiba"}
+          </p>
         </div>
 
         {/* Mode Switcher Tabs */}

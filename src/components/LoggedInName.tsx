@@ -4,6 +4,7 @@ import { clearSession, getSession, getSessionName } from "../utils/session";
 function LoggedInName() {
   const session = getSession();
   const name = session ? getSessionName(session) : "User";
+  const initial = name.trim().charAt(0).toUpperCase() || "?";
 
   function doLogout(event: MouseEvent<HTMLButtonElement>): void {
     event.preventDefault();
@@ -12,37 +13,26 @@ function LoggedInName() {
   }
 
   return (
-    <div
-      id="loggedInDiv"
-      className="card shadow-sm border-0 rounded-4 mb-4 p-3 bg-white"
-    >
-      <div className="d-flex flex-column flex-sm-row align-items-center justify-content-between gap-3">
-        <div className="d-flex align-items-center gap-2">
-          <div
-            className="bg-primary text-white rounded-circle d-flex align-items-center justify-content-center fw-bold fs-5"
-            style={{ width: "42px", height: "42px" }}
-          >
-            <i className="bi bi-person-fill" aria-hidden="true"></i>
-          </div>
-          <div>
-            <span className="text-secondary small d-block">
-              {session?.role === "shelter" ? "Shelter Account" : "Adopter Account"}
-            </span>
-            <span id="userName" className="fw-semibold text-body-emphasis">
-              Logged In As {name}
-            </span>
-          </div>
-        </div>
-        <button
-          type="button"
-          id="logoutButton"
-          className="btn btn-outline-danger btn-sm px-3 py-2 fw-semibold d-inline-flex align-items-center gap-2"
-          onClick={doLogout}
-        >
-          <i className="bi bi-box-arrow-right" aria-hidden="true"></i>
-          Log Out
-        </button>
+    <div id="loggedInDiv" className="account">
+      <div className="account-text">
+        <span id="userName" className="who">
+          <span className="visually-hidden">Logged In As </span>
+          {name}
+        </span>
+        <span className="role">
+          {session?.role === "shelter" ? "Shelter account" : "Adopter account"}
+        </span>
       </div>
+      <span className="account-avatar" aria-hidden="true">{initial}</span>
+      <button
+        type="button"
+        id="logoutButton"
+        className="btn btn-outline-secondary btn-sm d-inline-flex align-items-center gap-2"
+        onClick={doLogout}
+      >
+        <i className="bi bi-box-arrow-right" aria-hidden="true"></i>
+        Log out
+      </button>
     </div>
   );
 }
